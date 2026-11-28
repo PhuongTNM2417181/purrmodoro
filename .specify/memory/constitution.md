@@ -1,22 +1,3 @@
-<!--
-Sync Impact Report (temporary — remove before committing)
-- Version change: template (unversioned) → 1.0.0 (initial ratification)
-- Modified principles:
-  - [PRINCIPLE_1_NAME] → I. Simplicity First
-  - [PRINCIPLE_2_NAME] → II. Offline-First
-  - [PRINCIPLE_3_NAME] → III. Spec-Driven Development (NON-NEGOTIABLE)
-  - [PRINCIPLE_4_NAME] → IV. Strict Scope
-- Removed template slots:
-  - [PRINCIPLE_5_NAME] (project defines 4 core principles)
-- Added sections:
-  - Tech Stack & Architecture
-  - Coding Conventions
-  - Minimum Testing Standard
-  - Git & Traceability Rules
-  - Governance
-- Follow-up TODOs: None (all template placeholders resolved)
--->
-
 # Purrmodoro Constitution
 
 ## Core Principles

@@ -78,20 +78,20 @@ Follow the 6-step flow for every feature:
 - **Dev A**: `specs/002-pomodoro-timer/`, `specs/005-statistics/`, `feature/pomodoro/`, `feature/stats/`
 - **Dev B**: `specs/003-cafe-catdex-economy/`, `specs/004-task-management/`, `feature/cafe/`, `feature/tasks/`
 
-If a task requires editing a shared contract (`AppDatabase`, DAOs, `NavGraph`, `Theme`, `EconomyConfig`) or files owned by the other developer, explicitly flag it to the user before making changes.
+If a task requires editing a shared contract (`PurrmodoroDatabase`, DAOs, `NavGraph`, `Theme`, `EconomyConfig`, `CatCatalog`) or files owned by the other developer, explicitly flag it to the user before making changes.
 
 ---
 
 ## 5. Technical Guardrails (Quick Reference)
 
 Full rules live in `.specify/memory/constitution.md`. Always enforce:
-- **Offline-first**: Room (`purrmodoro.db`) + Preferences DataStore. No backend/network calls in MVP.
-- **Architecture**: Single-module MVVM + UDF (`StateFlow<UiState>`, `collectAsStateWithLifecycle()`), Manual DI via `AppContainer` (no Hilt/KSP unless approved).
-- **Background Timer**: `ForegroundService` (`specialUse`) behind `BackgroundTimerDriver`; compute remaining time from `endEpochMs`, never decrement a UI counter.
+- **Offline-first**: Room (`PurrmodoroDatabase` / `purrmodoro.db`) + Preferences DataStore. No backend/network calls in MVP.
+- **Architecture & SDK**: `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`. Single-module MVVM + UDF (`StateFlow<UiState>`, `collectAsStateWithLifecycle()`), Manual DI via `AppContainer` (no Hilt/Dagger; KSP is used exclusively for Room compiler).
+- **Background Timer**: `TimerForegroundService` (`specialUse` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`) under `core/platform/android/` behind `BackgroundTimerDriver`; compute remaining time from `endEpochMs` via `ClockProvider`, persist `endEpochMs`, `timerStatus`, `sessionMode`, and `pausedRemainingMs` in DataStore, never decrement a UI counter, and enforce at most one active/paused session at a time.
 - **KMP / iOS-Ready**:
-  - `domain/` and ViewModels MUST NOT import `android.*`, `java.time.*`, or `java.util.Date` (use epoch millis `Long` or `kotlinx-datetime`).
-  - Isolate platform APIs in `core/platform/`.
-  - Map `SpriteKey` → `R.drawable.*` only in `core/ui/SpriteMapper.kt`.
+  - `domain/` and ViewModels MUST NOT import `android.*`, `java.time.*`, or `java.util.Date` (use epoch millis `Long` and `kotlinx-datetime`).
+  - Isolate platform APIs in `core/platform/` (`core/platform/android/` for Android implementations; keep `ClockProvider` minimal with `nowEpochMs(): Long`).
+  - Store runtime pixel sprites flat in `res/drawable-nodpi/` with metadata in `domain/model/CatCatalog.kt` (no `cats.json` / `AssetManager`); map `SpriteKey` → `R.drawable.*` only in `core/ui/SpriteMapper.kt`.
   - Draw charts with pure Compose `Canvas`.
 - **UI & Assets**:
   - Always use `PurrmodoroTheme` tokens and `core/ui/components/`; never hardcode `Color(0x...)` or custom fonts inside `feature/`.
