@@ -13,6 +13,35 @@ Before planning or editing code, always read:
 
 **Rule**: Never invent business logic, economy formulas, or UI flows not defined in `specs/`. If a requirement is ambiguous, stop and clarify in `spec.md` first.
 
+### 1.1 Repo Map (Where to Look)
+
+#### Existing Files & Directories
+- **Constitution & Agent Rules**: `.specify/memory/constitution.md`, `AGENTS.md`
+- **Specs & UI Guidelines**: `specs/001-core-architecture/ui-guidelines.md`, `specs/00X-<feature>/`
+- **Build & Version Catalog**: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `settings.gradle.kts`
+- **App Entry & Manifest**: `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/purrmodoro/app/MainActivity.kt`
+- **Starter Theme** *(migrate to `core/theme/`)*: `app/src/main/java/com/purrmodoro/app/ui/theme/`
+- **GitHub Templates**: `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/`
+- **Agent Skills**: `.agents/skills/`
+
+#### Target Android Package Layout
+*(Under `app/src/main/java/com/purrmodoro/app/` unless noted — marked `[planned]` until scaffolded; remove `[planned]` once created.)*
+- **App & Manual DI**: `PurrmodoroApp.kt`, `core/di/AppContainer.kt` `[planned]`
+- **Navigation**: `core/navigation/NavGraph.kt` `[planned]`
+- **Theme & Shared UI**: `core/theme/{Color,Type,Theme}.kt`, `core/ui/components/`, `core/ui/SpriteMapper.kt` `[planned]`
+- **Platform & Timer Service**: `core/platform/` (`BackgroundTimerDriver`, `ClockProvider`), `core/platform/android/TimerForegroundService.kt` `[planned]`
+- **Domain & Config**: `domain/model/EconomyConfig.kt`, `domain/model/CatCatalog.kt`, `domain/repository/` `[planned]`
+- **Local Storage (Room/DataStore)**: `data/local/PurrmodoroDatabase.kt`, `data/local/{entity,dao,datastore}/` `[planned]`
+- **Features**: `feature/{pomodoro,cafe,tasks,stats}/{ui,viewmodel}/` `[planned]`
+- **Pixel Sprites**: `app/src/main/res/drawable-nodpi/` `[planned]`
+- **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`; planned: `GachaEngineTest`, `CoinRewardCalculatorTest`, `TaskRewardPolicyTest`, `StatsCalculatorTest`, `TimerStateMachineTest`)
+
+### 1.2 Repo Map Maintenance Rule (Mandatory)
+Whenever you **add, rename, move, or delete** any feature spec (`specs/00X-<feature>/`), core/shared contract (`core/`, `data/`, `domain/`), top-level feature package (`feature/<name>/`), or agent skill (`.agents/skills/<name>/`):
+1. Update **Section 1.1 Repo Map** in `AGENTS.md` **in the same commit/PR** (and remove `[planned]` tags as files/packages are created).
+2. Keep entries strictly as **path + short role** — never paste file contents, schemas, or long docs into `AGENTS.md` to preserve the always-loaded context token budget.
+3. For deep, infrequently needed workflows (e.g., sprite import steps, DB migration guides), put them in `.agents/skills/<skill-name>/SKILL.md` instead of `AGENTS.md`.
+
 ---
 
 ## 2. Automated Git Workflow (Branching & Commits)
@@ -107,5 +136,6 @@ Before telling the user a branch is ready for PR:
 - [ ] On a properly named non-`main` branch with clean Conventional Commits.
 - [ ] `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` pass (for code changes).
 - [ ] All Acceptance Criteria from the governing `spec.md` and Issue are met.
+- [ ] `Repo Map` in `AGENTS.md` updated if any spec, core contract, or top-level package was added, renamed, or moved.
 - [ ] No unintended edits outside the assigned feature scope.
 - [ ] Provide a PR description following `.github/pull_request_template.md`.
