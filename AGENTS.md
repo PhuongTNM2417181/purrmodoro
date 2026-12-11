@@ -26,12 +26,12 @@ Before planning or editing code, always read:
 
 #### Target Android Package Layout
 *(Under `app/src/main/java/com/purrmodoro/app/` unless noted — marked `[planned]` until scaffolded; remove `[planned]` once created.)*
-- **App & Manual DI**: `PurrmodoroApp.kt`, `core/di/AppContainer.kt` `[planned]`
-- **Navigation**: `core/navigation/NavGraph.kt` `[planned]`
+- **App & Manual DI**: `PurrmodoroApp.kt`, `core/di/AppContainer.kt`
+- **Navigation**: `core/navigation/NavGraph.kt`
 - **Theme & Shared UI**: `core/theme/{Color,Type,Theme}.kt`, `core/ui/components/`, `core/ui/SpriteMapper.kt` `[planned]`
-- **Platform & Timer Service**: `core/platform/` (`BackgroundTimerDriver`, `ClockProvider`), `core/platform/android/TimerForegroundService.kt` `[planned]`
+- **Platform & Timer Service**: `core/platform/` (`ClockProvider`, `BackgroundTimerDriver` `[planned]`), `core/platform/android/` (`SystemClockProvider.kt`, `TimerForegroundService.kt` `[planned]`)
 - **Domain & Config**: `domain/model/EconomyConfig.kt`, `domain/model/CatCatalog.kt`, `domain/repository/` `[planned]`
-- **Local Storage (Room/DataStore)**: `data/local/PurrmodoroDatabase.kt`, `data/local/{entity,dao,datastore}/` `[planned]`
+- **Local Storage (Room/DataStore)**: `data/local/PurrmodoroDatabase.kt`, `data/local/{entity,dao,datastore}/`
 - **Features**: `feature/{pomodoro,cafe,tasks,stats}/{ui,viewmodel}/` `[planned]`
 - **Pixel Sprites**: `app/src/main/res/drawable-nodpi/` `[planned]`
 - **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`; planned: `GachaEngineTest`, `CoinRewardCalculatorTest`, `TaskRewardPolicyTest`, `StatsCalculatorTest`, `TimerStateMachineTest`)
