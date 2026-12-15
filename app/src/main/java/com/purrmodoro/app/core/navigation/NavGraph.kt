@@ -5,16 +5,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,6 +31,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.purrmodoro.app.core.theme.PurrmodoroTheme
+import com.purrmodoro.app.core.ui.components.CoinBadge
+import com.purrmodoro.app.core.ui.components.PurrButton
 
 sealed class PurrmodoroRoute(val route: String) {
     data object Tasks : PurrmodoroRoute("tasks")
@@ -62,6 +67,8 @@ private val bottomNavTabs = listOf(
 @Composable
 fun PurrmodoroNavShell(
     navController: NavHostController = rememberNavController(),
+    coinBalance: Int = 50,
+    onCoinClick: (() -> Unit)? = null,
     tasksContent: @Composable (onFocusTask: (Long) -> Unit) -> Unit = { onFocusTask ->
         PlaceholderScreen(
             title = "Tasks",
@@ -98,54 +105,88 @@ fun PurrmodoroNavShell(
     val showTopBar = currentRoute != PurrmodoroRoute.Cafe.route
     val isFocusRoute = currentRoute?.startsWith("focus_session") == true
 
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+
     Scaffold(
+        containerColor = colors.background,
         topBar = {
             if (showTopBar) {
-                TopAppBar(
-                    title = {
-                        val title = when {
-                            currentRoute == PurrmodoroRoute.Tasks.route -> "Tasks"
-                            currentRoute == PurrmodoroRoute.Stats.route -> "Stats"
-                            isFocusRoute -> "Focus Session"
-                            else -> "Purrmodoro"
-                        }
-                        Text(text = title, style = MaterialTheme.typography.titleLarge)
-                    },
-                    navigationIcon = {
-                        if (isFocusRoute) {
-                            TextButton(onClick = { navController.popBackStack() }) {
-                                Text("← Cafe")
+                Column {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = colors.surface,
+                            titleContentColor = colors.textPrimary,
+                            navigationIconContentColor = colors.textPrimary
+                        ),
+                        title = {
+                            val title = when {
+                                currentRoute == PurrmodoroRoute.Tasks.route -> "Tasks"
+                                currentRoute == PurrmodoroRoute.Stats.route -> "Stats"
+                                isFocusRoute -> "Focus Session"
+                                else -> "Purrmodoro"
                             }
+                            Text(text = title, style = typography.headlineScreen)
+                        },
+                        navigationIcon = {
+                            if (isFocusRoute) {
+                                TextButton(onClick = { navController.popBackStack() }) {
+                                    Text(
+                                        text = "← Cafe",
+                                        style = typography.bodyRegular,
+                                        color = colors.textPrimary
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            CoinBadge(
+                                balance = coinBalance,
+                                onClick = onCoinClick,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
                         }
-                    }
-                )
+                    )
+                    HorizontalDivider(thickness = 1.dp, color = colors.border)
+                }
             }
         },
         bottomBar = {
-            NavigationBar(
-                modifier = Modifier.height(64.dp),
-                tonalElevation = 0.dp
-            ) {
-                bottomNavTabs.forEach { tab ->
-                    val selected = currentDestination?.hierarchy?.any {
-                        it.route == tab.route.route ||
-                            (tab.route == PurrmodoroRoute.Cafe && isFocusRoute)
-                    } == true
+            Column(modifier = Modifier.navigationBarsPadding()) {
+                HorizontalDivider(thickness = 1.dp, color = colors.border)
+                NavigationBar(
+                    modifier = Modifier.height(64.dp),
+                    containerColor = colors.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    bottomNavTabs.forEach { tab ->
+                        val selected = currentDestination?.hierarchy?.any {
+                            it.route == tab.route.route ||
+                                (tab.route == PurrmodoroRoute.Cafe && isFocusRoute)
+                        } == true
 
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            navController.navigate(tab.route.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Text(text = tab.badgeText, style = MaterialTheme.typography.titleMedium) },
-                        label = { Text(text = tab.label) }
-                    )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colors.primary,
+                                selectedTextColor = colors.primary,
+                                indicatorColor = colors.surfaceSubtle,
+                                unselectedIconColor = colors.textSecondary,
+                                unselectedTextColor = colors.textSecondary
+                            ),
+                            icon = { Text(text = tab.badgeText, style = typography.titleCard) },
+                            label = { Text(text = tab.label, style = typography.labelBadge) }
+                        )
+                    }
                 }
             }
         }
@@ -209,10 +250,18 @@ private fun PlaceholderScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(text = title, style = MaterialTheme.typography.headlineMedium)
-            Text(text = subtitle, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = title,
+                style = PurrmodoroTheme.typography.headlineScreen,
+                color = PurrmodoroTheme.colors.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = PurrmodoroTheme.typography.bodyRegular,
+                color = PurrmodoroTheme.colors.textSecondary
+            )
             if (actionLabel != null && onAction != null) {
-                Button(onClick = onAction) {
+                PurrButton(onClick = onAction) {
                     Text(text = actionLabel)
                 }
             }

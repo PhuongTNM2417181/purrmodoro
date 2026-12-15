@@ -20,7 +20,7 @@ Before planning or editing code, always read:
 - **Specs & UI Guidelines**: `specs/001-core-architecture/ui-guidelines.md`, `specs/00X-<feature>/`
 - **Build & Version Catalog**: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `settings.gradle.kts`
 - **App Entry & Manifest**: `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/purrmodoro/app/MainActivity.kt`
-- **Starter Theme** *(migrate to `core/theme/`)*: `app/src/main/java/com/purrmodoro/app/ui/theme/`
+- **Bundled Fonts**: `app/src/main/res/font/` (Silkscreen & Plus Jakarta Sans)
 - **GitHub Templates**: `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/`
 - **Agent Skills**: `.agents/skills/`
 
@@ -28,13 +28,13 @@ Before planning or editing code, always read:
 *(Under `app/src/main/java/com/purrmodoro/app/` unless noted — marked `[planned]` until scaffolded; remove `[planned]` once created.)*
 - **App & Manual DI**: `PurrmodoroApp.kt`, `core/di/AppContainer.kt`
 - **Navigation**: `core/navigation/NavGraph.kt`
-- **Theme & Shared UI**: `core/theme/{Color,Type,Theme}.kt`, `core/ui/components/`, `core/ui/SpriteMapper.kt` `[planned]`
+- **Theme & Shared UI**: `core/theme/{Color,Type,Theme}.kt`, `core/ui/components/`, `core/ui/SpriteMapper.kt`
 - **Platform & Timer Service**: `core/platform/` (`ClockProvider`, `BackgroundTimerDriver` `[planned]`), `core/platform/android/` (`SystemClockProvider.kt`, `TimerForegroundService.kt` `[planned]`)
-- **Domain & Config**: `domain/model/EconomyConfig.kt`, `domain/model/CatCatalog.kt`, `domain/repository/` `[planned]`
+- **Domain & Config**: `domain/model/CatCatalog.kt`, `domain/model/EconomyConfig.kt` `[planned]`, `domain/repository/` `[planned]`
 - **Local Storage (Room/DataStore)**: `data/local/PurrmodoroDatabase.kt`, `data/local/{entity,dao,datastore}/`
 - **Features**: `feature/{pomodoro,cafe,tasks,stats}/{ui,viewmodel}/` `[planned]`
-- **Pixel Sprites**: `app/src/main/res/drawable-nodpi/` `[planned]`
-- **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`; planned: `GachaEngineTest`, `CoinRewardCalculatorTest`, `TaskRewardPolicyTest`, `StatsCalculatorTest`, `TimerStateMachineTest`)
+- **Pixel Sprites**: `app/src/main/res/drawable-nodpi/`
+- **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`, `CatCatalogTest.kt`; planned: `GachaEngineTest`, `CoinRewardCalculatorTest`, `TaskRewardPolicyTest`, `StatsCalculatorTest`, `TimerStateMachineTest`)
 
 ### 1.2 Repo Map Maintenance Rule (Mandatory)
 Whenever you **add, rename, move, or delete** any feature spec (`specs/00X-<feature>/`), core/shared contract (`core/`, `data/`, `domain/`), top-level feature package (`feature/<name>/`), or agent skill (`.agents/skills/<name>/`):
