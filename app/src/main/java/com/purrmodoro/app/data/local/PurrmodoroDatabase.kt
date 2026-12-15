@@ -173,19 +173,32 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
                 END;
                 """.trimIndent()
             )
+            db.execSQL(
+                """
+                CREATE TRIGGER IF NOT EXISTS trg_cafe_slot_prevent_place_sick_cat
+                BEFORE UPDATE OF owned_cat_id ON CafeSlot
+                FOR EACH ROW
+                WHEN NEW.owned_cat_id IS NOT NULL
+                BEGIN
+                    SELECT RAISE(ABORT, 'A SICK cat cannot be placed into a CafeSlot until cured')
+                    WHERE EXISTS (
+                        SELECT 1
+                        FROM OwnedCat
+                        WHERE owned_cat_id = NEW.owned_cat_id
+                          AND health_status = 'SICK'
+                    );
+                END;
+                """.trimIndent()
+            )
         }
 
         private fun seedInitialData(db: SupportSQLiteDatabase) {
             val nowEpochMs = System.currentTimeMillis()
 
-            // 1. Seed 7 fixed CatCatalog species (3 BASIC, 3 EPIC, 1 LEGENDARY)
+            // 1. Seed 3 fixed MVP CatCatalog species (1 BASIC, 1 EPIC, 1 LEGENDARY)
             db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (1, 'Mochi', 'BASIC')")
-            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (2, 'Biscuit', 'BASIC')")
-            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (3, 'Socks', 'BASIC')")
-            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (4, 'Matcha', 'EPIC')")
-            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (5, 'Taro', 'EPIC')")
-            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (6, 'Latte', 'EPIC')")
-            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (7, 'Yuzu', 'LEGENDARY')")
+            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (2, 'Matcha', 'EPIC')")
+            db.execSQL("INSERT INTO CatCatalog (cat_id, name, rarity) VALUES (3, 'Yuzu', 'LEGENDARY')")
 
             // 2. Seed 1 starter BASIC OwnedCat
             db.execSQL(
@@ -209,7 +222,7 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
             )
             db.execSQL(
                 "INSERT INTO StoreItem (store_item_id, name, type, price, description) " +
-                    "VALUES (3, 'Premium Bait', 'PREMIUM_BAIT', 50, 'Boosts cat discovery and rare tier odds.')"
+                    "VALUES (3, 'Premium Bait', 'PREMIUM_BAIT', 50, 'Boosts cat discovery and higher rarity odds.')"
             )
 
             db.execSQL("INSERT INTO InventoryItem (item_id, store_item_id, owned_quantity) VALUES (1, 1, 0)")

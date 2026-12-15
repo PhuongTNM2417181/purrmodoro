@@ -19,6 +19,9 @@ interface InventoryItemDao {
     @Query("UPDATE InventoryItem SET owned_quantity = owned_quantity + 1 WHERE store_item_id = :storeItemId")
     suspend fun incrementByStoreItemId(storeItemId: Int)
 
+    @Query("UPDATE InventoryItem SET owned_quantity = owned_quantity + 1 WHERE item_id = :itemId")
+    suspend fun incrementByItemId(itemId: Long)
+
     @Query(
         "UPDATE InventoryItem SET owned_quantity = owned_quantity - 1 " +
             "WHERE item_id = :itemId AND owned_quantity > 0"

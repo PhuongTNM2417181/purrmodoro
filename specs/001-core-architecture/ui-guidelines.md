@@ -51,15 +51,15 @@ All colors MUST be defined in `core/theme/Color.kt` and exposed via `PurrmodoroT
 | `Scrim` | `#2D231E` (`50%` alpha) | Modal/bottom-sheet backdrop scrim |
 | `SickCatTint` | `#4B3F8F` | **Blue-Violet** color filter applied programmatically to `SICK` cat sprites across all poses/reactions (`IDLE`, `SLEEP`, `FERAL`) — MUST use translucent `BlendMode.SrcAtop` (`35%–45%` alpha) or `BlendMode.Modulate`, never default `BlendMode.SrcIn`, so pixel-art facial features and outlines remain clearly visible without duplicating tinted PNGs |
 
-### 2.3 Cat Tier Tokens (Light Mode)
+### 2.3 Cat Rarity Tokens (Light Mode)
 
-Harmonized with the warm cafe palette for `Catdex` cards, `TierBadge`, and `Gacha` result modals:
+Harmonized with the warm cafe palette for `Catdex` cards, `RarityBadge`, and `Gacha` result modals:
 
-| Token Name | Hex | Background Tint (`Bg`) | Tier |
+| Token Name | Hex | Background Tint (`Bg`) | Rarity |
 | :--- | :--- | :--- | :--- |
-| `TierBasic` | `#8C7B70` | `TierBasicBg = #F2EAE0` | `BASIC` (3 cats) |
-| `TierEpic` | `#7B61B8` | `TierEpicBg = #F0EAF8` | `EPIC` (3 cats) |
-| `TierLegendary` | `#D99116` | `TierLegendaryBg = #FCF3DF` | `LEGENDARY` (1 cat) |
+| `RarityBasic` | `#8C7B70` | `RarityBasicBg = #F2EAE0` | `BASIC` (1 cat) |
+| `RarityEpic` | `#7B61B8` | `RarityEpicBg = #F0EAF8` | `EPIC` (1 cat) |
+| `RarityLegendary` | `#D99116` | `RarityLegendaryBg = #FCF3DF` | `LEGENDARY` (1 cat) |
 
 ### 2.4 Dark Mode Palette (Espresso Night Mode)
 
@@ -82,11 +82,11 @@ Designed for comfortable late-night study sessions while preserving the cozy caf
 | `Scrim` | `#000000` (`65%` alpha) | Modal/bottom-sheet backdrop scrim |
 | `SickCatTint` | `#6859B8` | **Blue-Violet** color filter for `SICK` cat sprites (translucent `BlendMode.SrcAtop` at `35%–45%` alpha, or `BlendMode.Modulate`) |
 
-| Tier Token (Dark) | Hex | Background Tint (`Bg`) | Tier |
+| Rarity Token (Dark) | Hex | Background Tint (`Bg`) | Rarity |
 | :--- | :--- | :--- | :--- |
-| `TierBasic` | `#B5A59A` | `TierBasicBg = #332924` | `BASIC` |
-| `TierEpic` | `#B29CE8` | `TierEpicBg = #2E2640` | `EPIC` |
-| `TierLegendary` | `#F2B84B` | `TierLegendaryBg = #3D3018` | `LEGENDARY` |
+| `RarityBasic` | `#B5A59A` | `RarityBasicBg = #332924` | `BASIC` |
+| `RarityEpic` | `#B29CE8` | `RarityEpicBg = #2E2640` | `EPIC` |
+| `RarityLegendary` | `#F2B84B` | `RarityLegendaryBg = #3D3018` | `LEGENDARY` |
 
 ---
 
@@ -102,7 +102,7 @@ Two font families work together via `PurrmodoroTypography`:
 | `headlineScreen` | Pixel / Display | `18.sp` / `24.sp` | `Bold` | Top App Bar screen titles (`Tasks`, `Stats`, `Focus Session`) |
 | `titleCard` | Sans-Serif | `16.sp` / `22.sp` | `Bold` | Task titles, modal headers, Shop item titles, KPI values |
 | `bodyRegular` | Sans-Serif | `14.sp` / `20.sp` | `Medium` / `Normal` | Descriptions, dialog copy, helper text, history rows |
-| `labelBadge` | Pixel / Mono-style | `11.sp` / `15.sp` | `Bold` | Tier badges, priority/overdue pills, chart axes, HUD counters |
+| `labelBadge` | Pixel / Mono-style | `11.sp` / `15.sp` | `Bold` | Rarity badges, priority/overdue pills, chart axes, HUD counters |
 
 ### Truncation & Overflow Rules
 - **Active Task Banner**: `maxLines = 1` with `TextOverflow.Ellipsis`.
@@ -154,7 +154,7 @@ Active tab uses `Primary` icon/text + `2.dp` top indicator bar in `Primary` (or 
 
 ### 5.3 Home Tab — `Cafe` (Full-Bleed + Floating HUD)
 
-- **Canvas**: Single full-viewport static pixel top-down room (`cafe_bg.png`, `ContentScale.Crop` / crisp pixel scaling) covering the entire tab area (**no horizontal panning/scrolling**).
+- **Canvas**: Horizontally scrollable/pannable pixel top-down room (`cafe_bg.png`, wider than the viewport with uniform crisp pixel scaling) inside a shared scrollable container with the 3 fixed `CafeSlot`s, while floating HUD controls (`Streak`, `CoinBadge`, `HP`, `MENU`, `FOCUS NOW`) stay fixed in an outer `Box` over the viewport.
 - **Floating Top-Left HUD** (`statusBarsPadding()` + `displayCutoutPadding()` + `12.dp` padding, `8.dp` vertical gap, `Surface` at ~95% alpha in Light / ~92% in Dark + `1.5.dp` `TextPrimary` border):
   - **Row 1**:
     - `Streak Pill`: Flame/streak icon + `Xd` (tapping navigates to `Stats`).
@@ -164,8 +164,8 @@ Active tab uses `Primary` icon/text + `2.dp` top indicator bar in `Primary` (or 
 - **Floating Top-Right HUD** (`statusBarsPadding()` + `displayCutoutPadding()` + `12.dp` padding):
   - **Single Unified Menu Button (`MENU`)**: One compact floating button (with an `ErrorSick` notification badge dot if any cat is `SICK`) replacing separate `CATDEX` / `SHOP` / `BAG` buttons to keep the Cafe canvas open.
   - Tapping opens the **Unified Cafe Drawer** directly on the **`Catdex`** tab by default, with segmented sub-tabs inside to switch to `Shop` and `Bag`.
-- **Center Cafe Area — 3 Fixed `CatSlot`s**:
-  - Keep the fixed `CatSlot` model (`slotIndex`, `catId: String?`) — **do NOT** use free-placement `InteractiveSpot` or furniture placement.
+- **Center Cafe Area — 3 Fixed `CafeSlot`s**:
+  - Keep the fixed `CafeSlot` model (`slotNumber: Int` `1..3`, `ownedCatId: Long?`) — **do NOT** use free-placement `InteractiveSpot` or furniture placement.
   - **Image-Relative Normalized Positioning**: Each of the 3 fixed slots MUST be positioned using normalized anchor coordinates (`anchorX`, `anchorY` in `0f..1f`) **relative to the rendered `cafe_bg.png` image bounds** (NOT raw screen percentages), so cats stay aligned with rugs/floor spots across all device aspect ratios.
   - **First-Time User Experience (FTUE)**: On first launch, the starter cat is pre-placed in Slot 1 with a subtle tap-to-pet prompt so the Cafe feels alive immediately.
   - Healthy slots show `CatSprite` (`IDLE` or `SLEEP`), cat name, state badge, and a mini `CatHpBar` beneath the cat.
@@ -177,8 +177,8 @@ Active tab uses `Primary` icon/text + `2.dp` top indicator bar in `Primary` (or 
 - **Middle-Bottom Floating CTA**:
   - Prominent `PurrButton` (`Primary`, `~224.dp` wide, `large` shape): **`FOCUS NOW`** (or live `FOCUSING · MM:SS` / `BREAK · MM:SS` / `PAUSED · MM:SS` pill when a timer is active), centered `16.dp` above the Bottom Nav Bar. Tapping navigates to `Focus Session` (under the Center Home tab).
 - **Asset Prep & Post-MVP Extensibility Notes** *(strictly out of MVP scope)*:
-  - **Toys (`Post-MVP`)**: Leave ~`1.2–1.3x` cat-width clearance around each `CatSlot` in `cafe_bg.png`. Post-MVP toys only require adding a nullable `toyId: String?` field to `CatSlot`, rendering the toy at a fixed relative offset beside the cat's paws inside the `CatSlot` `Box` (independent toy bob/wiggle animation while the cat keeps `IDLE`/`PET`).
-  - **Room Expansion (`Post-MVP`)**: Future Cafe expansion will switch between **discrete Areas/Rooms** (swapping the room background image and its fixed normalized `CatSlot` coordinate set) rather than horizontal panning.
+  - **Toys (`Post-MVP`)**: Leave ~`1.2–1.3x` cat-width clearance around each `CafeSlot` in `cafe_bg.png`. Post-MVP toys only require adding a nullable `toyId: String?` field to `CafeSlot`, rendering the toy at a fixed relative offset beside the cat's paws inside the `CafeSlot` `Box` (independent toy bob/wiggle animation while the cat keeps `IDLE`/`SLEEP` + tap reactions).
+  - **Room Expansion (`Post-MVP`)**: Future Cafe expansion will switch between **discrete Areas/Rooms** (each with its own horizontally scrollable room background image and fixed normalized `CafeSlot` coordinate set) via a room selector.
 
 ---
 
@@ -189,7 +189,7 @@ Stays anchored under the Center Home tab with `← Cafe` on the Top App Bar. Des
 1. **Active Task Banner**: Pill showing attached Task title (`maxLines = 1`, `Ellipsis`) + color Tag chip + `×` clear button (`48.dp` hit area) (or `"No task linked — Free Focus"`). Slides down smoothly (`slideInVertically`) when opened via a Task's `Focus` button.
 2. **Mode Switcher**: 2-segment pill (`Focus` | `Break`) — one unified `Break` mode with user-configurable duration (no separate Short/Long Break tabs).
 3. **Companion Cat Picker & Tap-to-Edit Timer (Central Card)**:
-   - **Companion Cat Picker**: User can select **any unlocked cat from `Catdex`** (not restricted to cats currently placed in Cafe slots) so users aren't blocked by Cafe slot limits. `SICK` cats (`0 HP`) display their `SICK` badge and prompt to cure before selection (or warn clearly).
+   - **Companion Cat Picker**: User can select **any unlocked cat from `Catdex`** (not restricted to cats currently placed in Cafe slots) so users aren't blocked by Cafe slot limits. `SICK` cats (`0 HP`) display their `SICK` badge and prompt to cure before selection *(TBD / Open Question: exact companion selection & soft-lock recovery rule when all owned cats are `SICK` at `0 HP` and the user cannot afford `Cat Food` will be finalized in `002-pomodoro-timer` and `003-cafe-catdex-economy`)*.
    - **Companion Sprite**: Renders `idle.png` (tail wagging) during `Focus`; switches to `sleep.png` + `sleep_zzz.png` during `Break`.
    - **Tap-to-Edit Countdown**: `displayTimer` (`25:00` in `Focus`, user-configured default e.g. `05:00` in `Break`) + status caption + horizontal progress bar. In **`Idle` state**, tapping the timer digits (indicated by a subtle edit icon / `"Tap time to adjust"` cue) opens a compact **Duration Picker Dialog/Sheet** containing the Slider + quick presets:
      - `Focus`: `25–300` min (`25m`, `50m`, `90m`, `120m`).
@@ -206,7 +206,7 @@ Stays anchored under the Center Home tab with `← Cafe` on the Top App Bar. Des
        - Right (`Focus` after **Grace Period**): **`Hold-to-Give-Up`** `ErrorSick` button.
        - Right (`Break`): Instant **`SKIP BREAK`** button (no HP penalty).
 6. **Grace Period, Give Up & HP Penalty Flow**:
-   - **Grace Period**: During the opening grace window of a `Focus` session (duration defined in `EconomyConfig.kt`, e.g., first `15` seconds), cancelling is free and incurs **0 HP penalty**, protecting users who tap `START FOCUS` before picking a task or bait.
+   - **Grace Period**: During the opening grace window of a `Focus` session (duration defined in `EconomyConfig.kt`, e.g., first `15` seconds), cancelling (`CANCEL`) is free: it incurs **0 HP penalty**, **refunds `1` consumed bait** (if selected), and discards the session without recording a `GIVEN_UP` row in `FocusSession`, protecting users who tap `START FOCUS` before picking a task or bait.
    - **After Grace Period**: Giving up an active `Focus` session requires `Hold-to-Give-Up` + confirmation and **deducts a fixed amount of HP from the currently selected companion cat** (defined in `EconomyConfig.kt`, e.g., `-20 HP`).
    - If the companion cat's HP drops to `0`, it transitions to `SICK` (`SickCatTint` blue-violet with translucent `BlendMode.SrcAtop` + untinted `sick_thermometer.png`). If it occupies a Cafe slot, it **stays locked in that Cafe slot** until cured with `Cat Food` (and cannot enter a slot if unassigned).
 
@@ -242,12 +242,12 @@ Stays anchored under the Center Home tab with `← Cafe` on the Top App Bar. Des
 
 1. **Cat Health Modal** *(opened from Cafe `HP` pill)*: Lists all 3 Cafe slots + any unassigned `SICK` cats in `Catdex` with `CatHpBar`, status badge, and quick `Cure (1 Food)` action. Locked `SICK` slots clearly indicate *"Cure before swapping"*.
 2. **Unified Cafe Drawer (`Catdex` / `Shop` / `Bag`)** *(opened from the single Cafe `MENU` button, defaulting to `Catdex`)*: Bottom sheet (`~85%` height) with 3 sub-tabs:
-   - **Catdex**: 3-column grid of all **7 cats** (`3 BASIC`, `3 EPIC`, `1 LEGENDARY`), showing sprite (or silhouette `???` if locked), `TierBadge`, `CatHpBar`, status (`Slot X` / `SICK` / `Available`), `Cure` button if `SICK`, or `Place in Cafe` action for healthy cats (`Swap` / `Remove` actions are disabled for `SICK` cats occupying a Cafe slot until cured).
+   - **Catdex**: 3-column grid of all **3 MVP cats** (`1 BASIC`, `1 EPIC`, `1 LEGENDARY`), showing sprite (or silhouette `???` if locked), `RarityBadge`, `CatHpBar`, status (`Slot X` / `SICK` / `Available`), `Cure` button if `SICK`, or `Place in Cafe` action for healthy cats (`Swap` / `Remove` actions are disabled for `SICK` cats occupying a Cafe slot until cured).
    - **Shop**: Balance header + 3 item cards (`Cat Food`, `Normal Bait`, `Premium Bait`) with icon, owned count, effect description, and `Buy · XX Coin` button.
    - **Bag (Inventory)**: Owned quantities of `Cat Food`, `Normal Bait`, `Premium Bait` with quick `Use` action on `Cat Food` for sick cats.
 3. **Duration Picker Dialog/Sheet** *(opened by tapping timer digits in `Focus` or `Break` Idle state)*: Slider + quick presets (`25m / 50m / 90m / 120m` for `Focus`, `5m / 15m / 30m / 60m` for `Break`).
 4. **Give Up Confirm Dialog** *(shown only after the Grace Period has elapsed)*: Explains exact HP penalty on the selected companion cat and warns if HP will hit `0` (`SICK`).
-5. **Session Complete + Gacha Modal**: Displays `+XX Fish Coin`, Gacha result (cat sprite, name, `TierBadge`, or encouraging message if no cat rolled), and `Back to Cafe` / `Close` actions.
+5. **Session Complete + Gacha Modal**: Displays `+XX Fish Coin`, Gacha result covering all 3 outcomes — (1) **New Cat**: sprite, name, `RarityBadge`, `NEW!` badge; (2) **Duplicate Roll**: sprite, name, `RarityBadge`, `"Already in Catdex!"` message (no second copy inserted, no coin refund); (3) **No Cat Rolled**: encouraging message — plus `Back to Cafe` / `Close` actions.
 6. **Add/Edit Task Modal**.
 
 ---
@@ -262,15 +262,15 @@ All reusable UI building blocks live in `core/ui/components/` and consume `Purrm
 | `PurrButton` | Flat (`0.dp` elevation) rounded button with `1.5.dp` border and variants: `Primary` (`Primary` fill), `Secondary` (`Secondary` fill), `Outline` (`Surface` fill + `TextPrimary` border), `Danger` (`ErrorSick` fill/border). |
 | `PurrCard` | Standard container (`Surface` fill, `1.dp` `Border` stroke, `medium` `12.dp` radius, `0.dp` elevation). |
 | `CatSprite` | Renders a `SpriteKey` mapped exclusively via `core/ui/SpriteMapper.kt` from flat `res/drawable-nodpi/` resources (metadata in `domain/model/CatCatalog.kt`). MUST use `FilterQuality.None`. Supports frame-based sprite-sheet playback for base poses (`IDLE`, `SLEEP`), healthy tap reactions (`LICK_PAW`, `YAWN`, `MEOW` — chosen randomly on tap), and sick tap reaction (`FERAL`); optional `SickCatTint` (translucent `BlendMode.SrcAtop` at `35%–45%` alpha or `BlendMode.Modulate`, never `SrcIn`) applied programmatically across any pose/reaction; and untinted aligned status overlays (`sick_thermometer.png`, `sleep_zzz.png`, `pet_hearts.png`, `sick_pet_reaction.png`). |
-| `CatHpBar` | Compact horizontal bar (`SurfaceSubtle` track, `1.dp` `Border`, rounded `small`) using `Secondary` fill when healthy (`>25%`), `AccentCoin` when mid/low, and `ErrorSick` when critical/sick (`<=25%` or `0%`). |
-| `TierBadge` | Compact pill (`labelBadge` typography) styled with `TierBasic` / `TierEpic` / `TierLegendary` foreground and `*Bg` container colors. |
+| `CatHpBar` | Compact horizontal bar (`SurfaceSubtle` track, `1.dp` `Border`, rounded `small`) using `Secondary` fill when healthy (`>50%`), `AccentCoin` when mid/low (`26%–50%`), and `ErrorSick` when critical/sick (`<=25%` or `0%`). |
+| `RarityBadge` | Compact pill (`labelBadge` typography) styled with `RarityBasic` / `RarityEpic` / `RarityLegendary` foreground and `*Bg` container colors. |
 
 ---
 
 ## 7. Pixel Art Rendering & Animation / Micro-Interaction Rules
 
 1. **Crisp Pixel Art (`FilterQuality.None`) & Uniform Pixel Scale**: Every `Image` or `Canvas.drawImage` rendering pixel sprites, items, or the Cafe background MUST pass `filterQuality = FilterQuality.None` and maintain a consistent pixel scale across Cafe background, cat sprites, and overlays to avoid uneven pixel sizes ("mixels").
-2. **Sprite Storage Compliance**: Per `constitution.md`, runtime sprites live flat in `res/drawable-nodpi/` with metadata (`frameCount`, `fps`, `anchorOffset`, `tier`) defined in `domain/model/CatCatalog.kt` (no runtime `cats.json` or `AssetManager`).
+2. **Sprite Storage Compliance**: Per `constitution.md`, runtime sprites live flat in `res/drawable-nodpi/` with metadata (`frameCount`, `fps`, `anchorOffset`, `rarity`) defined in `domain/model/CatCatalog.kt` (no runtime `cats.json` or `AssetManager`).
 3. **Companion Cat (`Focus Session`)**:
    - `Focus` mode plays `idle.png` (tail wagging) directly—do **not** add synthetic scale/breathing bounce.
    - `Break` mode plays `sleep.png` + `sleep_zzz.png`.
