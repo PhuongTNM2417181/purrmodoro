@@ -49,7 +49,7 @@ All colors MUST be defined in `core/theme/Color.kt` and exposed via `PurrmodoroT
 | `OnPrimary` | `#FFFFFF` | Text/icons on `Primary` buttons |
 | `OnAccent` | `#2D231E` | Text/icons on `AccentCoin` highlights |
 | `Scrim` | `#2D231E` (`50%` alpha) | Modal/bottom-sheet backdrop scrim |
-| `SickCatTint` | `#1E3A5F` | **Dark Blue** color filter applied to `SICK` cat sprites — MUST use `BlendMode.Modulate` (or translucent `BlendMode.SrcAtop` at `35%–45%` alpha), never default `BlendMode.SrcIn`, so pixel-art facial features and outlines remain clearly visible |
+| `SickCatTint` | `#4B3F8F` | **Blue-Violet** color filter applied programmatically to `SICK` cat sprites across all poses/reactions (`IDLE`, `SLEEP`, `FERAL`) — MUST use translucent `BlendMode.SrcAtop` (`35%–45%` alpha) or `BlendMode.Modulate`, never default `BlendMode.SrcIn`, so pixel-art facial features and outlines remain clearly visible without duplicating tinted PNGs |
 
 ### 2.3 Cat Tier Tokens (Light Mode)
 
@@ -80,7 +80,7 @@ Designed for comfortable late-night study sessions while preserving the cozy caf
 | `OnPrimary` | `#1A1412` | High-contrast text/icons on `Primary` buttons |
 | `OnAccent` | `#1A1412` | High-contrast text/icons on `AccentCoin` highlights |
 | `Scrim` | `#000000` (`65%` alpha) | Modal/bottom-sheet backdrop scrim |
-| `SickCatTint` | `#2E5280` | **Dark Blue** color filter for `SICK` cat sprites (`BlendMode.Modulate`) |
+| `SickCatTint` | `#6859B8` | **Blue-Violet** color filter for `SICK` cat sprites (translucent `BlendMode.SrcAtop` at `35%–45%` alpha, or `BlendMode.Modulate`) |
 
 | Tier Token (Dark) | Hex | Background Tint (`Bg`) | Tier |
 | :--- | :--- | :--- | :--- |
@@ -171,8 +171,8 @@ Active tab uses `Primary` icon/text + `2.dp` top indicator bar in `Primary` (or 
   - Healthy slots show `CatSprite` (`IDLE` or `SLEEP`), cat name, state badge, and a mini `CatHpBar` beneath the cat.
   - Empty slots show a dashed `Border` box with `+` (`Place cat`) → opens `Catdex`.
   - **Unified Rule on `SICK` Cats (`0 HP`)**:
-    - If a cat in a Cafe slot drops to `0 HP` (`SICK`), it **REMAINS in that Cafe slot** (it does NOT vacate the slot). It renders in its static lying pose from `sleep.png` + `SickCatTint` (`BlendMode.Modulate`) + `sick_thermometer.png` anchored at the ear.
-    - **Slot Lock**: A `SICK` cat sitting in a Cafe slot **cannot be removed or swapped out for another cat** until it is cured with `Cat Food`. Tapping the sick cat in the Cafe triggers `sick_pet_reaction.png` and prompts to cure with `Cat Food`.
+    - If a cat in a Cafe slot drops to `0 HP` (`SICK`), it **REMAINS in that Cafe slot** (it does NOT vacate the slot). It renders with `SickCatTint` (blue-violet `BlendMode.SrcAtop` at `35%–45%` alpha) applied across its pose (`IDLE` / `SLEEP`) + untinted `sick_thermometer.png` anchored at the ear.
+    - **Slot Lock**: A `SICK` cat sitting in a Cafe slot **cannot be removed or swapped out for another cat** until it is cured with `Cat Food`. Tapping the sick cat in the Cafe triggers its `FERAL` reaction animation (also tinted with `SickCatTint`) + `sick_pet_reaction.png` and prompts to cure with `Cat Food`.
     - An unassigned `SICK` cat (not in a Cafe slot) cannot be placed into an empty Cafe slot until cured; it remains visible in `Cat Health Modal` and `Catdex` with a `Cure` action.
 - **Middle-Bottom Floating CTA**:
   - Prominent `PurrButton` (`Primary`, `~224.dp` wide, `large` shape): **`FOCUS NOW`** (or live `FOCUSING · MM:SS` / `BREAK · MM:SS` / `PAUSED · MM:SS` pill when a timer is active), centered `16.dp` above the Bottom Nav Bar. Tapping navigates to `Focus Session` (under the Center Home tab).
@@ -208,7 +208,7 @@ Stays anchored under the Center Home tab with `← Cafe` on the Top App Bar. Des
 6. **Grace Period, Give Up & HP Penalty Flow**:
    - **Grace Period**: During the opening grace window of a `Focus` session (duration defined in `EconomyConfig.kt`, e.g., first `15` seconds), cancelling is free and incurs **0 HP penalty**, protecting users who tap `START FOCUS` before picking a task or bait.
    - **After Grace Period**: Giving up an active `Focus` session requires `Hold-to-Give-Up` + confirmation and **deducts a fixed amount of HP from the currently selected companion cat** (defined in `EconomyConfig.kt`, e.g., `-20 HP`).
-   - If the companion cat's HP drops to `0`, it transitions to `SICK` (`SickCatTint` dark blue with `BlendMode.Modulate` + `sick_thermometer.png`). If it occupies a Cafe slot, it **stays locked in that Cafe slot** until cured with `Cat Food` (and cannot enter a slot if unassigned).
+   - If the companion cat's HP drops to `0`, it transitions to `SICK` (`SickCatTint` blue-violet with translucent `BlendMode.SrcAtop` + untinted `sick_thermometer.png`). If it occupies a Cafe slot, it **stays locked in that Cafe slot** until cured with `Cat Food` (and cannot enter a slot if unassigned).
 
 ---
 
@@ -261,7 +261,7 @@ All reusable UI building blocks live in `core/ui/components/` and consume `Purrm
 | `CoinBadge` | Pill (`SurfaceSubtle` + `AccentCoin` border/icon) displaying `coin_fish.png` (`FilterQuality.None`) and animated integer coin count (`animateIntAsState`). |
 | `PurrButton` | Flat (`0.dp` elevation) rounded button with `1.5.dp` border and variants: `Primary` (`Primary` fill), `Secondary` (`Secondary` fill), `Outline` (`Surface` fill + `TextPrimary` border), `Danger` (`ErrorSick` fill/border). |
 | `PurrCard` | Standard container (`Surface` fill, `1.dp` `Border` stroke, `medium` `12.dp` radius, `0.dp` elevation). |
-| `CatSprite` | Renders a `SpriteKey` mapped exclusively via `core/ui/SpriteMapper.kt` from flat `res/drawable-nodpi/` resources (metadata in `domain/model/CatCatalog.kt`). MUST use `FilterQuality.None`. Supports frame-based sprite-sheet playback (`IDLE`, `SLEEP`, `PET`), optional `SickCatTint` (`BlendMode.Modulate` or translucent `SrcAtop`, never `SrcIn`), and aligned status overlays (`sick_thermometer.png`, `sleep_zzz.png`, `pet_hearts.png`, `sick_pet_reaction.png`). |
+| `CatSprite` | Renders a `SpriteKey` mapped exclusively via `core/ui/SpriteMapper.kt` from flat `res/drawable-nodpi/` resources (metadata in `domain/model/CatCatalog.kt`). MUST use `FilterQuality.None`. Supports frame-based sprite-sheet playback for base poses (`IDLE`, `SLEEP`), healthy tap reactions (`LICK_PAW`, `YAWN`, `MEOW` — chosen randomly on tap), and sick tap reaction (`FERAL`); optional `SickCatTint` (translucent `BlendMode.SrcAtop` at `35%–45%` alpha or `BlendMode.Modulate`, never `SrcIn`) applied programmatically across any pose/reaction; and untinted aligned status overlays (`sick_thermometer.png`, `sleep_zzz.png`, `pet_hearts.png`, `sick_pet_reaction.png`). |
 | `CatHpBar` | Compact horizontal bar (`SurfaceSubtle` track, `1.dp` `Border`, rounded `small`) using `Secondary` fill when healthy (`>25%`), `AccentCoin` when mid/low, and `ErrorSick` when critical/sick (`<=25%` or `0%`). |
 | `TierBadge` | Compact pill (`labelBadge` typography) styled with `TierBasic` / `TierEpic` / `TierLegendary` foreground and `*Bg` container colors. |
 
@@ -275,8 +275,8 @@ All reusable UI building blocks live in `core/ui/components/` and consume `Purrm
    - `Focus` mode plays `idle.png` (tail wagging) directly—do **not** add synthetic scale/breathing bounce.
    - `Break` mode plays `sleep.png` + `sleep_zzz.png`.
 4. **Cafe Cat States & Tap Interactions**:
-   - Healthy (`IDLE` / `SLEEP`): Tapping triggers `pet.png` animation + floating `pet_hearts.png` fade-up + light haptic feedback.
-   - Sick (`SICK`, `0 HP`): **Remains locked in its Cafe slot** (cannot be swapped or removed until cured) using static lying pose from `sleep.png` + `SickCatTint` (`BlendMode.Modulate`) + `sick_thermometer.png` anchored at the ear. Tapping displays `sick_pet_reaction.png` and prompts to cure with `Cat Food`.
+   - Healthy (`IDLE` / `SLEEP`): Tapping randomly triggers one of the healthy reaction animations (`LICK_PAW`, `YAWN`, or `MEOW`) + floating `pet_hearts.png` fade-up + light haptic feedback.
+   - Sick (`SICK`, `0 HP`): **Remains locked in its Cafe slot** (cannot be swapped or removed until cured) with `SickCatTint` (blue-violet `BlendMode.SrcAtop` at `35%–45%` alpha) applied across its pose (`IDLE` / `SLEEP`) + untinted `sick_thermometer.png` anchored at the ear. Tapping triggers the `FERAL` reaction animation (also tinted with `SickCatTint`) + `sick_pet_reaction.png` and prompts to cure with `Cat Food`.
 5. **MVP Core Micro-Interactions (Sprint 2–3)**:
    - `CoinBadge` smooth roll-up (`animateIntAsState`) + haptic feedback on primary actions & duration slider steps.
    - `Active Task Banner` slides down (`AnimatedVisibility`) when launched from `Tasks`.
@@ -290,7 +290,7 @@ All reusable UI building blocks live in `core/ui/components/` and consume `Purrm
 ## 8. Constitution Compliance Checklist
 
 - [ ] No hardcoded `Color(0x...)` or custom `TextStyle` inside `feature/` packages (both Light and Dark themes resolve through `PurrmodoroTheme`).
-- [ ] All pixel sprites use `FilterQuality.None`, map exclusively via `SpriteKey` in `core/ui/SpriteMapper.kt`, and apply `BlendMode.Modulate` (or translucent `SrcAtop`) for `SickCatTint`.
+- [ ] All pixel sprites use `FilterQuality.None`, map exclusively via `SpriteKey` in `core/ui/SpriteMapper.kt`, and apply translucent `BlendMode.SrcAtop` (or `BlendMode.Modulate`) for `SickCatTint`.
 - [ ] Edge-to-edge screens properly consume `WindowInsets` (`statusBarsPadding()` + `displayCutoutPadding()` on `Cafe` top HUD; `navigationBarsPadding()` on Bottom Nav / sticky action bars) and enforce `48.dp` minimum touch targets.
 - [ ] Stats Area Line Chart is implemented with pure Compose `Canvas` (no Android View chart libraries).
 - [ ] `core/ui/` and `feature/` remain free of business/economy magic numbers (`EconomyConfig.kt` owns HP deduction, Grace Period duration, coin rates, and gacha odds).
