@@ -17,7 +17,7 @@ Before planning or editing code, always read:
 
 #### Existing Files & Directories
 - **Constitution & Agent Rules**: `.specify/memory/constitution.md`, `AGENTS.md`
-- **Specs & UI Guidelines**: `specs/001-core-architecture/ui-guidelines.md`, `specs/00X-<feature>/`
+- **Specs & UI Guidelines**: `specs/001-core-architecture/` (`spec.md`, `ui-guidelines.md`), `specs/003-cafe-catdex-economy/` (`spec.md` — Cafe, Catdex, Shop, Bag & Gacha economy), `specs/00X-<feature>/`
 - **Build & Version Catalog**: `gradle/libs.versions.toml`, `app/build.gradle.kts`, `settings.gradle.kts`
 - **App Entry & Manifest**: `app/src/main/AndroidManifest.xml`, `app/src/main/java/com/purrmodoro/app/MainActivity.kt`
 - **Bundled Fonts**: `app/src/main/res/font/` (Silkscreen & Plus Jakarta Sans)
