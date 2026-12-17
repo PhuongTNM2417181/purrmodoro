@@ -1,8 +1,12 @@
 package com.purrmodoro.app.feature.tasks.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,10 +125,10 @@ fun TasksScreen(
                 dailyCap = uiState.dailyBonusCap
             )
 
-            // Status filter chips: All / Active / Completed
+            // Status filter chips: All / Active / Done
             val filters = listOf(TaskFilter.ALL, TaskFilter.ACTIVE, TaskFilter.COMPLETED)
             PurrSegmentedTabs(
-                tabs = listOf("ALL", "ACTIVE", "COMPLETED"),
+                tabs = listOf("ALL", "ACTIVE", "DONE"),
                 selectedIndex = filters.indexOf(uiState.selectedStatusFilter).coerceAtLeast(0),
                 onSelect = { idx -> onEvent(TasksUiEvent.SelectStatusFilter(filters[idx])) }
             )
@@ -140,7 +146,6 @@ fun TasksScreen(
             if (uiState.tasks.isEmpty()) {
                 TasksEmptyState(
                     hasAnyTasks = uiState.hasAnyTasksInDatabase,
-                    onAddTask = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
                     onResetFilters = {
                         onEvent(TasksUiEvent.SelectStatusFilter(TaskFilter.ALL))
                         onEvent(TasksUiEvent.SelectTagFilter(null))
@@ -178,22 +183,13 @@ fun TasksScreen(
             }
         }
 
-        // Tactile "+" FAB (minimum 56dp x 56dp)
-        PurrButton(
+        // Compact square "+" FAB in bottom-right corner
+        TasksAddFab(
             onClick = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
-            variant = PurrButtonVariant.Primary,
-            shape = PurrmodoroTheme.shapes.large,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(spacing.lg)
-        ) {
-            Text(
-                text = "+ TASK",
-                style = typography.buttonLabel,
-                maxLines = 1
-            )
-        }
+        )
 
         SnackbarHost(
             hostState = snackbarHostState,
@@ -375,9 +371,61 @@ private fun TagFilterChip(
 }
 
 @Composable
+private fun TasksAddFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.medium
+    val ledgeHeight = 4.dp
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed) (ledgeHeight - 1.dp) else 0.dp,
+        animationSpec = tween(durationMillis = 60),
+        label = "TasksAddFabPressOffset"
+    )
+
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(top = ledgeHeight)
+                .clip(shape)
+                .background(colors.surfaceLedge)
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(bottom = ledgeHeight)
+                .offset(y = pressOffset)
+                .clip(shape)
+                .background(colors.primary)
+                .border(width = 2.dp, color = colors.inkBorder, shape = shape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "+",
+                style = PurrmodoroTheme.typography.headlineScreen,
+                color = colors.onPrimary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 private fun TasksEmptyState(
     hasAnyTasks: Boolean,
-    onAddTask: () -> Unit,
     onResetFilters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -409,20 +457,13 @@ private fun TasksEmptyState(
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(4.dp))
             if (hasAnyTasks) {
+                Spacer(modifier = Modifier.height(4.dp))
                 PurrButton(
                     onClick = onResetFilters,
                     variant = PurrButtonVariant.Outline
                 ) {
                     Text("RESET FILTERS")
-                }
-            } else {
-                PurrButton(
-                    onClick = onAddTask,
-                    variant = PurrButtonVariant.Primary
-                ) {
-                    Text("ADD TASK")
                 }
             }
         }

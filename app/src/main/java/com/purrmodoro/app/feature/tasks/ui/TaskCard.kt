@@ -1,23 +1,32 @@
 package com.purrmodoro.app.feature.tasks.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
-import com.purrmodoro.app.core.ui.components.PurrButton
-import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrCard
 import com.purrmodoro.app.domain.model.TaskPriority
 import com.purrmodoro.app.domain.model.TaskStatus
@@ -180,23 +187,80 @@ fun TaskCard(
             }
 
             if (!isCompleted) {
-                PurrButton(
-                    onClick = onFocus,
-                    variant = if (model.isLockedByActiveTimer) {
-                        PurrButtonVariant.Secondary
+                CompactTaskActionButton(
+                    label = if (model.isLockedByActiveTimer) "OPEN" else "FOCUS",
+                    containerColor = if (model.isLockedByActiveTimer) {
+                        colors.secondary
                     } else {
-                        PurrButtonVariant.Primary
+                        colors.primary
                     },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                    ledgeHeight = 3.dp,
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    Text(
-                        text = if (model.isLockedByActiveTimer) "OPEN" else "FOCUS",
-                        style = typography.labelBadge,
-                        maxLines = 1
-                    )
-                }
+                    contentColor = colors.onPrimary,
+                    onClick = onFocus,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CompactTaskActionButton(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.small
+    val ledgeHeight = 3.dp
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed) (ledgeHeight - 1.dp) else 0.dp,
+        animationSpec = tween(durationMillis = 60),
+        label = "CompactTaskActionPressOffset"
+    )
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(IntrinsicSize.Max)
+                .height(IntrinsicSize.Min)
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = ledgeHeight)
+                    .clip(shape)
+                    .background(colors.surfaceLedge)
+            )
+            Box(
+                modifier = Modifier
+                    .padding(bottom = ledgeHeight)
+                    .offset(y = pressOffset)
+                    .clip(shape)
+                    .background(containerColor)
+                    .border(width = 1.5.dp, color = colors.inkBorder, shape = shape)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = PurrmodoroTheme.typography.labelBadge,
+                    color = contentColor,
+                    maxLines = 1
+                )
             }
         }
     }

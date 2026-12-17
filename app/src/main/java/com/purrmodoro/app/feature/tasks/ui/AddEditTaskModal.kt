@@ -20,14 +20,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,7 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -57,9 +58,16 @@ import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.feature.tasks.viewmodel.TagEditorDraft
 import com.purrmodoro.app.feature.tasks.viewmodel.TaskEditorDraft
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEvent
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -73,6 +81,8 @@ fun AddEditTaskModal(
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val spacing = PurrmodoroTheme.spacing
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
@@ -181,36 +191,35 @@ fun AddEditTaskModal(
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        PurrButton(
-                            onClick = { showDatePicker = true },
-                            variant = PurrButtonVariant.Outline,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            ledgeHeight = 3.dp
-                        ) {
-                            Text(
-                                text = if (draft.deadlineEpochMs == null) "SET DATE" else "CHANGE DATE",
-                                style = typography.labelBadge
-                            )
-                        }
+                        CompactTaskActionButton(
+                            label = if (draft.deadlineEpochMs == null) "SET DATE" else "CHANGE DATE",
+                            containerColor = colors.surfaceSubtle,
+                            contentColor = colors.textPrimary,
+                            onClick = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                showDatePicker = true
+                            }
+                        )
                         if (draft.deadlineEpochMs != null) {
-                            PurrButton(
-                                onClick = { showTimePicker = true },
-                                variant = PurrButtonVariant.Outline,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                ledgeHeight = 3.dp
-                            ) {
-                                Text(text = "SET TIME", style = typography.labelBadge)
-                            }
-                            PurrButton(
-                                onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(clearDeadline = true)) },
-                                variant = PurrButtonVariant.Outline,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                ledgeHeight = 3.dp
-                            ) {
-                                Text(text = "CLEAR", style = typography.labelBadge)
-                            }
+                            CompactTaskActionButton(
+                                label = "SET TIME",
+                                containerColor = colors.surfaceSubtle,
+                                contentColor = colors.textPrimary,
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    showTimePicker = true
+                                }
+                            )
+                            CompactTaskActionButton(
+                                label = "CLEAR",
+                                containerColor = colors.surfaceSubtle,
+                                contentColor = colors.errorSick,
+                                onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(clearDeadline = true)) }
+                            )
                         }
                     }
                 }
@@ -286,16 +295,16 @@ fun AddEditTaskModal(
                 // Footer actions
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (editingTask != null) {
-                        PurrButton(
-                            onClick = { onEvent(TasksUiEvent.RequestDeleteTask(editingTask)) },
-                            variant = PurrButtonVariant.Danger,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
-                        ) {
-                            Text("DELETE", style = typography.labelBadge)
-                        }
+                        CompactTaskActionButton(
+                            label = "DELETE",
+                            containerColor = colors.errorSick,
+                            contentColor = colors.onPrimary,
+                            onClick = { onEvent(TasksUiEvent.RequestDeleteTask(editingTask)) }
+                        )
                     }
                     PurrButton(
                         onClick = { onEvent(TasksUiEvent.DismissTaskModal) },
@@ -319,40 +328,24 @@ fun AddEditTaskModal(
     }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = draft.deadlineEpochMs
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val selectedUtcMillis = datePickerState.selectedDateMillis
-                        if (selectedUtcMillis != null) {
-                            val pickedDate = Instant.fromEpochMilliseconds(selectedUtcMillis)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                            val endOfDayMs = localDateResolver.endOfLocalDayEpochMs(
-                                year = pickedDate.year,
-                                monthNumber = pickedDate.monthNumber,
-                                dayOfMonth = pickedDate.dayOfMonth
-                            )
-                            onEvent(TasksUiEvent.UpdateTaskDraft(deadlineEpochMs = endOfDayMs))
-                        }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
-                }
+        val tz = TimeZone.currentSystemDefault()
+        val initialDate = draft.deadlineEpochMs?.let {
+            Instant.fromEpochMilliseconds(it).toLocalDateTime(tz).date
+        } ?: Clock.System.todayIn(tz)
+
+        PurrDatePickerDialog(
+            initialDate = initialDate,
+            onDismiss = { showDatePicker = false },
+            onConfirm = { pickedDate ->
+                val endOfDayMs = localDateResolver.endOfLocalDayEpochMs(
+                    year = pickedDate.year,
+                    monthNumber = pickedDate.monthNumber,
+                    dayOfMonth = pickedDate.dayOfMonth
+                )
+                onEvent(TasksUiEvent.UpdateTaskDraft(deadlineEpochMs = endOfDayMs))
+                showDatePicker = false
             }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+        )
     }
 
     if (showTimePicker && draft.deadlineEpochMs != null) {
@@ -363,33 +356,74 @@ fun AddEditTaskModal(
             initialMinute = currentDt.minute,
             is24Hour = true
         )
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showTimePicker = false },
-            title = { Text("Set Deadline Time", style = typography.titleCard) },
-            text = { TimePicker(state = timePickerState) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val updatedEpochMs = localDateResolver.atLocalTimeEpochMs(
-                            year = currentDt.year,
-                            monthNumber = currentDt.monthNumber,
-                            dayOfMonth = currentDt.dayOfMonth,
-                            hour = timePickerState.hour,
-                            minute = timePickerState.minute
-                        )
-                        onEvent(TasksUiEvent.UpdateTaskDraft(deadlineEpochMs = updatedEpochMs))
-                        showTimePicker = false
-                    }
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            PurrCard(
+                emphasized = true,
+                containerColor = colors.surface,
+                contentPadding = PaddingValues(spacing.lg),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(spacing.md)
                 ) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancel")
+                    Text(
+                        text = "SET DEADLINE TIME",
+                        style = typography.headlineScreen,
+                        color = colors.textPrimary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    TimePicker(
+                        state = timePickerState,
+                        colors = TimePickerDefaults.colors(
+                            clockDialColor = colors.surfaceSubtle,
+                            selectorColor = colors.primary,
+                            containerColor = colors.surface,
+                            periodSelectorBorderColor = colors.inkBorder,
+                            clockDialSelectedContentColor = colors.onPrimary,
+                            clockDialUnselectedContentColor = colors.textPrimary,
+                            periodSelectorSelectedContainerColor = colors.primary,
+                            periodSelectorUnselectedContainerColor = colors.surfaceSubtle,
+                            periodSelectorSelectedContentColor = colors.onPrimary,
+                            periodSelectorUnselectedContentColor = colors.textPrimary,
+                            timeSelectorSelectedContainerColor = colors.primary,
+                            timeSelectorUnselectedContainerColor = colors.surfaceSubtle,
+                            timeSelectorSelectedContentColor = colors.onPrimary,
+                            timeSelectorUnselectedContentColor = colors.textPrimary
+                        )
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { showTimePicker = false }) {
+                            Text("CANCEL", style = typography.labelBadge, color = colors.textSecondary)
+                        }
+                        TextButton(
+                            onClick = {
+                                val updatedEpochMs = localDateResolver.atLocalTimeEpochMs(
+                                    year = currentDt.year,
+                                    monthNumber = currentDt.monthNumber,
+                                    dayOfMonth = currentDt.dayOfMonth,
+                                    hour = timePickerState.hour,
+                                    minute = timePickerState.minute
+                                )
+                                onEvent(TasksUiEvent.UpdateTaskDraft(deadlineEpochMs = updatedEpochMs))
+                                showTimePicker = false
+                            }
+                        ) {
+                            Text("OK", style = typography.labelBadge, color = colors.primary)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
 
@@ -643,4 +677,258 @@ private fun TaskValidationError.toDisplayMessage(): String = when (this) {
     is TaskValidationError.TagNameTooLong -> "Tag name must be at most $max characters."
     TaskValidationError.DuplicateTagName -> "A tag with this name already exists."
     TaskValidationError.InvalidTagColorHex -> "Use a valid hex color like #C85A32."
+}
+
+@Composable
+private fun PurrDatePickerDialog(
+    initialDate: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate) -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val spacing = PurrmodoroTheme.spacing
+    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+
+    var selectedDate by remember(initialDate) { mutableStateOf(initialDate) }
+    var displayedMonthStart by remember(initialDate) {
+        mutableStateOf(LocalDate(initialDate.year, initialDate.monthNumber, 1))
+    }
+
+    val daysInMonth = remember(displayedMonthStart) {
+        val nextMonth = displayedMonthStart.plus(DatePeriod(months = 1))
+        displayedMonthStart.daysUntil(nextMonth)
+    }
+    val leadingBlanks = displayedMonthStart.dayOfWeek.ordinal // Monday = 0 .. Sunday = 6
+    val totalCells = leadingBlanks + daysInMonth
+    val rows = (totalCells + 6) / 7
+    val weekdayLabels = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+    val monthNames = listOf(
+        "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+        "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        PurrCard(
+            emphasized = true,
+            containerColor = colors.surface,
+            contentPadding = PaddingValues(spacing.lg),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.lg)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
+            ) {
+                // Header: selected date summary
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "SELECT DEADLINE DATE",
+                        style = typography.labelBadge,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = "${monthNames[selectedDate.monthNumber - 1]} ${selectedDate.dayOfMonth}, ${selectedDate.year}",
+                        style = typography.headlineScreen,
+                        color = colors.textPrimary
+                    )
+                }
+
+                // Quick shortcuts: Today / Tomorrow
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val tomorrow = today.plus(DatePeriod(days = 1))
+                    QuickDateChip(
+                        label = "TODAY",
+                        selected = selectedDate == today,
+                        onClick = {
+                            selectedDate = today
+                            displayedMonthStart = LocalDate(today.year, today.monthNumber, 1)
+                        }
+                    )
+                    QuickDateChip(
+                        label = "TOMORROW",
+                        selected = selectedDate == tomorrow,
+                        onClick = {
+                            selectedDate = tomorrow
+                            displayedMonthStart = LocalDate(tomorrow.year, tomorrow.monthNumber, 1)
+                        }
+                    )
+                }
+
+                // Month navigation bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MonthNavButton(
+                        symbol = "<",
+                        onClick = {
+                            displayedMonthStart = displayedMonthStart.minus(DatePeriod(months = 1))
+                        }
+                    )
+                    Text(
+                        text = "${monthNames[displayedMonthStart.monthNumber - 1]} ${displayedMonthStart.year}",
+                        style = typography.buttonLabel,
+                        color = colors.textPrimary
+                    )
+                    MonthNavButton(
+                        symbol = ">",
+                        onClick = {
+                            displayedMonthStart = displayedMonthStart.plus(DatePeriod(months = 1))
+                        }
+                    )
+                }
+
+                // Weekday headers
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    weekdayLabels.forEach { day ->
+                        Text(
+                            text = day,
+                            style = typography.labelBadge,
+                            color = colors.textSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Fixed 7-column calendar grid (zero pager / zero overlap)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (rowIndex in 0 until rows) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            for (colIndex in 0 until 7) {
+                                val cellIndex = rowIndex * 7 + colIndex
+                                val dayOfMonth = cellIndex - leadingBlanks + 1
+                                if (dayOfMonth in 1..daysInMonth) {
+                                    val cellDate = LocalDate(
+                                        displayedMonthStart.year,
+                                        displayedMonthStart.monthNumber,
+                                        dayOfMonth
+                                    )
+                                    val isSelected = cellDate == selectedDate
+                                    val isToday = cellDate == today
+                                    val isPast = cellDate < today
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                            .padding(2.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) colors.primary else colors.surface
+                                            )
+                                            .then(
+                                                if (isToday && !isSelected) {
+                                                    Modifier.border(1.5.dp, colors.primary, CircleShape)
+                                                } else if (isSelected) {
+                                                    Modifier.border(1.5.dp, colors.inkBorder, CircleShape)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .clickable(
+                                                enabled = !isPast,
+                                                role = Role.Button
+                                            ) {
+                                                selectedDate = cellDate
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = dayOfMonth.toString(),
+                                            style = typography.bodyRegular,
+                                            color = when {
+                                                isSelected -> colors.onPrimary
+                                                isPast -> colors.textSecondary.copy(alpha = 0.4f)
+                                                else -> colors.textPrimary
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
+                                } else {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Dialog actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("CANCEL", style = typography.labelBadge, color = colors.textSecondary)
+                    }
+                    TextButton(onClick = { onConfirm(selectedDate) }) {
+                        Text("OK", style = typography.labelBadge, color = colors.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickDateChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.pill
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) colors.primary else colors.surfaceSubtle)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) colors.inkBorder else colors.border,
+                shape = shape
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = PurrmodoroTheme.typography.labelBadge,
+            color = if (selected) colors.onPrimary else colors.textPrimary
+        )
+    }
+}
+
+@Composable
+private fun MonthNavButton(
+    symbol: String,
+    onClick: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.small
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(shape)
+            .background(colors.surfaceSubtle)
+            .border(1.5.dp, colors.inkBorder, shape)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = symbol,
+            style = PurrmodoroTheme.typography.buttonLabel,
+            color = colors.textPrimary
+        )
+    }
 }
