@@ -3,6 +3,8 @@ package com.purrmodoro.app.core.navigation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -21,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -34,6 +37,7 @@ import androidx.navigation.navArgument
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.PurrButton
+import com.purrmodoro.app.domain.model.EconomyConfig
 
 sealed class PurrmodoroRoute(val route: String) {
     data object Tasks : PurrmodoroRoute("tasks")
@@ -67,7 +71,7 @@ private val bottomNavTabs = listOf(
 @Composable
 fun PurrmodoroNavShell(
     navController: NavHostController = rememberNavController(),
-    coinBalance: Int = 50,
+    coinBalance: Int = EconomyConfig.STARTER_FISH_COINS,
     onCoinClick: (() -> Unit)? = null,
     tasksContent: @Composable (onFocusTask: (Long) -> Unit) -> Unit = { onFocusTask ->
         PlaceholderScreen(
@@ -77,10 +81,10 @@ fun PurrmodoroNavShell(
             onAction = { onFocusTask(1L) }
         )
     },
-    cafeContent: @Composable (onStartFocus: () -> Unit) -> Unit = { onStartFocus ->
+    cafeContent: @Composable (onStartFocus: () -> Unit, onNavigateToStats: () -> Unit) -> Unit = { onStartFocus, _ ->
         PlaceholderScreen(
             title = "Cat Cafe",
-            subtitle = "3-slot Cafe, Catdex & Shop (Issue #11, #15–#16)",
+            subtitle = "3-slot Cafe, Catdex & Shop (Issue #10–#11)",
             actionLabel = "FOCUS NOW",
             onAction = onStartFocus
         )
@@ -191,12 +195,18 @@ fun PurrmodoroNavShell(
             }
         }
     ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
         NavHost(
             navController = navController,
             startDestination = PurrmodoroRoute.Cafe.route,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = if (showTopBar) innerPadding.calculateTopPadding() else 0.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding()
+                )
         ) {
             composable(PurrmodoroRoute.Tasks.route) {
                 tasksContent { taskId ->
@@ -205,9 +215,20 @@ fun PurrmodoroNavShell(
             }
 
             composable(PurrmodoroRoute.Cafe.route) {
-                cafeContent {
-                    navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
-                }
+                cafeContent(
+                    {
+                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
+                    },
+                    {
+                        navController.navigate(PurrmodoroRoute.Stats.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
             }
 
             composable(PurrmodoroRoute.Stats.route) {
