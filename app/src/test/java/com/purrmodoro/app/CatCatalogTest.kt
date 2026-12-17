@@ -41,10 +41,12 @@ class CatCatalogTest {
         assertNotNull(mochi)
         assertEquals("Mochi", mochi?.name)
 
-        val idleSpec = CatCatalog.animationFor(1, CatPose.IDLE)
-        assertEquals(SpriteKey.CAT_MOCHI_IDLE, idleSpec?.spriteKey)
+        val idleSpec = CatCatalog.animationFor(1, CatPose.IDLE_SIT)
+        assertEquals(SpriteKey.CAT_GINGER_IDLE_SIT, idleSpec?.spriteKey)
+        assertEquals(7, idleSpec?.frameCount)
+        assertEquals(7, idleSpec?.totalFramesInSheet)
 
         assertNull(CatCatalog.getById(99))
-        assertNull(CatCatalog.animationFor(99, CatPose.IDLE))
+        assertNull(CatCatalog.animationFor(99, CatPose.IDLE_SIT))
     }
 }

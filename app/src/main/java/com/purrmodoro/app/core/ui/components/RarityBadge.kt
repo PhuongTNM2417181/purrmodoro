@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.domain.model.CatRarity
 
@@ -35,10 +36,11 @@ fun RarityBadge(
     ) {
         Text(
             text = rarity.name,
-            style = PurrmodoroTheme.typography.labelBadge,
+            style = PurrmodoroTheme.typography.labelBadge.copy(fontSize = 10.sp),
             color = foreground,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
         )
     }
 }

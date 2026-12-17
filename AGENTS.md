@@ -32,9 +32,9 @@ Before planning or editing code, always read:
 - **Platform & Timer Service**: `core/platform/` (`ClockProvider`, `BackgroundTimerDriver` `[planned]`), `core/platform/android/` (`SystemClockProvider.kt`, `TimerForegroundService.kt` `[planned]`)
 - **Domain & Config**: `domain/model/{CatCatalog,EconomyConfig,EconomyCafeModels}.kt`, `domain/economy/{CoinRewardCalculator,GachaEngine,CompanionEligibilityPolicy,DebugGachaOverrideHolder}.kt`, `domain/repository/{EconomyRepository,CafeRepository}.kt`
 - **Local Storage (Room/DataStore)**: `data/local/PurrmodoroDatabase.kt`, `data/local/{entity,dao,datastore}/`, `data/repository/{RoomEconomyRepository,RoomCafeRepository}.kt`
-- **Features**: `feature/{pomodoro,cafe,tasks,stats}/{ui,viewmodel}/` `[planned]`
+- **Features**: `feature/cafe/{ui,viewmodel}/`; `feature/{pomodoro,tasks,stats}/{ui,viewmodel}/` `[planned]`
 - **Pixel Sprites**: `app/src/main/res/drawable-nodpi/`
-- **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`, `CatCatalogTest.kt`, `CoinRewardCalculatorTest.kt`, `GachaEngineTest.kt`, `CompanionEligibilityPolicyTest.kt`; planned: `TaskRewardPolicyTest`, `StatsCalculatorTest`, `TimerStateMachineTest`)
+- **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`, `CatCatalogTest.kt`, `CoinRewardCalculatorTest.kt`, `GachaEngineTest.kt`, `CompanionEligibilityPolicyTest.kt`, `CafeViewModelTest.kt`; planned: `TaskRewardPolicyTest`, `StatsCalculatorTest`, `TimerStateMachineTest`)
 
 ### 1.2 Repo Map Maintenance Rule (Mandatory)
 Whenever you **add, rename, move, or delete** any feature spec (`specs/00X-<feature>/`), core/shared contract (`core/`, `data/`, `domain/`), top-level feature package (`feature/<name>/`), or agent skill (`.agents/skills/<name>/`):

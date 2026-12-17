@@ -2,12 +2,16 @@ package com.purrmodoro.app.core.navigation
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -34,6 +38,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -49,6 +54,7 @@ import com.purrmodoro.app.core.ui.components.BackArrowIcon
 import com.purrmodoro.app.core.ui.components.CafeCupIcon
 import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.PurrButton
+import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.core.ui.components.StatsChartIcon
 import com.purrmodoro.app.core.ui.components.TasksIcon
 
@@ -72,7 +78,7 @@ sealed class PurrmodoroRoute(val route: String) {
 @Composable
 fun PurrmodoroNavShell(
     navController: NavHostController = rememberNavController(),
-    coinBalance: Int = 50,
+    coinBalance: Int = EconomyConfig.STARTER_FISH_COINS,
     onCoinClick: (() -> Unit)? = null,
     tasksContent: @Composable (onFocusTask: (Long) -> Unit) -> Unit = { onFocusTask ->
         PlaceholderScreen(
@@ -82,10 +88,10 @@ fun PurrmodoroNavShell(
             onAction = { onFocusTask(1L) }
         )
     },
-    cafeContent: @Composable (onStartFocus: () -> Unit) -> Unit = { onStartFocus ->
+    cafeContent: @Composable (onStartFocus: () -> Unit, onNavigateToStats: () -> Unit) -> Unit = { onStartFocus, _ ->
         PlaceholderScreen(
             title = "Cat Cafe",
-            subtitle = "3-slot Cafe, Catdex & Shop (Issue #11, #15–#16)",
+            subtitle = "3-slot Cafe, Catdex & Shop (Issue #10–#11)",
             actionLabel = "FOCUS NOW",
             onAction = onStartFocus
         )
@@ -105,13 +111,8 @@ fun PurrmodoroNavShell(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val currentRoute = currentDestination?.route
-
-    val showTopBar = currentRoute != PurrmodoroRoute.Cafe.route
-    val isFocusRoute = currentRoute?.startsWith("focus_session") == true
 
     val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
 
     val selectedTab = when {
         currentDestination?.hierarchy?.any { it.route == PurrmodoroRoute.Tasks.route } == true -> PurrmodoroRoute.Tasks
@@ -121,50 +122,6 @@ fun PurrmodoroNavShell(
 
     Scaffold(
         containerColor = colors.background,
-        topBar = {
-            if (showTopBar) {
-                Column {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = colors.surface,
-                            titleContentColor = colors.textPrimary,
-                            navigationIconContentColor = colors.textPrimary
-                        ),
-                        title = {
-                            val title = when {
-                                currentRoute == PurrmodoroRoute.Tasks.route -> "Tasks"
-                                currentRoute == PurrmodoroRoute.Stats.route -> "Stats"
-                                isFocusRoute -> "Focus Session"
-                                else -> "Purrmodoro"
-                            }
-                            Text(
-                                text = title,
-                                style = typography.headlineScreen,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        navigationIcon = {
-                            if (isFocusRoute) {
-                                RetroBackChip(
-                                    label = "CAFE",
-                                    onClick = { navController.popBackStack() },
-                                    modifier = Modifier.padding(start = 10.dp, end = 6.dp)
-                                )
-                            }
-                        },
-                        actions = {
-                            CoinBadge(
-                                balance = coinBalance,
-                                onClick = onCoinClick,
-                                modifier = Modifier.padding(end = 12.dp)
-                            )
-                        }
-                    )
-                    HorizontalDivider(thickness = 1.5.dp, color = colors.border)
-                }
-            }
-        },
         bottomBar = {
             HandheldRetroDock(
                 selectedTab = selectedTab,
@@ -180,27 +137,60 @@ fun PurrmodoroNavShell(
             )
         }
     ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
         NavHost(
             navController = navController,
             startDestination = PurrmodoroRoute.Cafe.route,
+            enterTransition = { fadeIn(animationSpec = tween(durationMillis = 150)) },
+            exitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 150)) },
+            popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = 0.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding()
+                )
         ) {
             composable(PurrmodoroRoute.Tasks.route) {
-                tasksContent { taskId ->
-                    navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
+                PurrmodoroTopBarScreen(
+                    title = "Tasks",
+                    coinBalance = coinBalance,
+                    onCoinClick = onCoinClick
+                ) {
+                    tasksContent { taskId ->
+                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
+                    }
                 }
             }
 
             composable(PurrmodoroRoute.Cafe.route) {
-                cafeContent {
-                    navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
-                }
+                cafeContent(
+                    {
+                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
+                    },
+                    {
+                        navController.navigate(PurrmodoroRoute.Stats.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                )
             }
 
             composable(PurrmodoroRoute.Stats.route) {
-                statsContent()
+                PurrmodoroTopBarScreen(
+                    title = "Stats",
+                    coinBalance = coinBalance,
+                    onCoinClick = onCoinClick
+                ) {
+                    statsContent()
+                }
             }
 
             composable(
@@ -214,10 +204,76 @@ fun PurrmodoroNavShell(
             ) { backStackEntry ->
                 val rawTaskId = backStackEntry.arguments?.getLong(PurrmodoroRoute.FocusSession.ARG_TASK_ID) ?: -1L
                 val taskId = rawTaskId.takeIf { it > 0L }
-                focusSessionContent(taskId) {
-                    navController.popBackStack(PurrmodoroRoute.Cafe.route, inclusive = false)
+                PurrmodoroTopBarScreen(
+                    title = "Focus Session",
+                    coinBalance = coinBalance,
+                    onCoinClick = onCoinClick,
+                    onBackClick = { navController.popBackStack() }
+                ) {
+                    focusSessionContent(taskId) {
+                        navController.popBackStack(PurrmodoroRoute.Cafe.route, inclusive = false)
+                    }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PurrmodoroTopBarScreen(
+    title: String,
+    coinBalance: Int,
+    onCoinClick: (() -> Unit)?,
+    onBackClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+    ) {
+        TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = colors.surface,
+                titleContentColor = colors.textPrimary,
+                navigationIconContentColor = colors.textPrimary
+            ),
+            title = {
+                Text(
+                    text = title,
+                    style = typography.headlineScreen,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            navigationIcon = {
+                if (onBackClick != null) {
+                    RetroBackChip(
+                        label = "CAFE",
+                        onClick = onBackClick,
+                        modifier = Modifier.padding(start = 10.dp, end = 6.dp)
+                    )
+                }
+            },
+            actions = {
+                CoinBadge(
+                    balance = coinBalance,
+                    onClick = onCoinClick,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+            }
+        )
+        HorizontalDivider(thickness = 1.5.dp, color = colors.border)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            content()
         }
     }
 }
