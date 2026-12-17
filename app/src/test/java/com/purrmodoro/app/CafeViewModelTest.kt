@@ -170,7 +170,7 @@ class CafeViewModelTest {
 
         val reaction = vm.uiState.value.activePetReactions[1]
         assertNotNull(reaction)
-        assertEquals(CatPose.FERAL, reaction!!.pose)
+        assertEquals(CatPose.HISS, reaction!!.pose)
         assertEquals(SpriteKey.OVERLAY_SICK_PET_REACTION, reaction.overlayKey)
         assertEquals(1L, vm.uiState.value.promptCureForCatId)
 

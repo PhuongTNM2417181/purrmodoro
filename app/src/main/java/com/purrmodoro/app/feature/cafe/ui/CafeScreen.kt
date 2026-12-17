@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,8 +67,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
+import com.purrmodoro.app.core.ui.components.AnimatedOverlaySprite
 import com.purrmodoro.app.core.ui.components.CatHpBar
 import com.purrmodoro.app.core.ui.components.CatSprite
 import com.purrmodoro.app.core.ui.components.FlameIcon
@@ -377,20 +380,21 @@ private fun OccupiedCafeSlotNode(
     val shapes = PurrmodoroTheme.shapes
     val isSick = slot.status == CafeSlotStatus.SICK || cat.healthStatus == CatHealthStatus.SICK
 
+    val isLyingSlot = slot.slotNumber % 2 == 0
     val activePose = when {
         petReaction != null -> petReaction.pose
-        isSick -> CatPose.IDLE
+        isSick -> CatPose.IDLE_SIT
         slot.status == CafeSlotStatus.SLEEP -> CatPose.SLEEP
-        else -> CatPose.IDLE
+        isLyingSlot -> CatPose.IDLE_LIE
+        else -> CatPose.IDLE_SIT
     }
 
     val animationSpec = CatCatalog.animationFor(cat.catId, activePose)
-        ?: CatCatalog.animationFor(cat.catId, CatPose.IDLE)
+        ?: CatCatalog.animationFor(cat.catId, CatPose.IDLE_SIT)
         ?: return
 
     val spriteOverlayKey = when {
-        petReaction != null && isSick -> petReaction.overlayKey
-        petReaction != null -> null // Floating hearts animate smoothly above healthy cat
+        petReaction != null -> petReaction.overlayKey
         !isSick && slot.status == CafeSlotStatus.SLEEP -> SpriteKey.OVERLAY_SLEEP_ZZZ
         else -> null
     }
@@ -428,59 +432,52 @@ private fun OccupiedCafeSlotNode(
                 overlayKey = spriteOverlayKey,
                 contentDescription = cat.species.name
             )
-
-            if (petReaction != null && !isSick && petReaction.overlayKey == SpriteKey.OVERLAY_PET_HEARTS) {
-                FloatingReactionOverlay(
-                    overlayKey = petReaction.overlayKey,
-                    reactionToken = petReaction.triggeredAtToken,
-                    size = spriteSize * 0.34f,
-                    modifier = Modifier.align(Alignment.TopCenter)
-                )
-            }
         }
 
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Compact cat nameplate + HP bar directly under the sprite (no "Tap to pet!" prompt)
-        Surface(
-            shape = shapes.small,
-            color = colors.surface.copy(alpha = 0.92f),
-            border = BorderStroke(
-                width = if (isSick) 1.5.dp else 1.dp,
-                color = if (isSick) colors.errorSick else colors.textPrimary
-            ),
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
+        // Compact floating nameplate + mini HP bar tucked snugly under the cat's paws
+        val tagShape = shapes.small
+        val tagBorder = if (isSick) colors.errorSick else colors.inkBorder
+        val tagLedge = if (isSick) colors.errorSick else colors.surfaceLedge
+        Box(
+            modifier = Modifier
+                .offset(y = (-22).dp)
+                .width(88.dp)
+                .height(IntrinsicSize.Min)
         ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = 2.dp)
+                    .clip(tagShape)
+                    .background(tagLedge)
+            )
             Column(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 2.dp)
+                    .clip(tagShape)
+                    .background(colors.surface.copy(alpha = 0.92f))
+                    .border(1.5.dp, tagBorder, tagShape)
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = cat.species.name,
-                        style = typography.bodyRegular,
+                        style = typography.bodyRegular.copy(fontSize = 11.sp, lineHeight = 14.sp),
                         color = colors.textPrimary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (isSick) {
                         Text(
                             text = "SICK",
-                            style = typography.labelBadge,
+                            style = typography.labelBadge.copy(fontSize = 9.sp, lineHeight = 12.sp),
                             color = colors.errorSick,
-                            maxLines = 1
-                        )
-                    } else if (slot.status == CafeSlotStatus.SLEEP) {
-                        Text(
-                            text = "ZZZ",
-                            style = typography.labelBadge,
-                            color = colors.textSecondary,
                             maxLines = 1
                         )
                     }
@@ -493,52 +490,6 @@ private fun OccupiedCafeSlotNode(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun FloatingReactionOverlay(
-    overlayKey: SpriteKey,
-    reactionToken: Long,
-    size: Dp,
-    modifier: Modifier = Modifier
-) {
-    val bitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(overlayKey))
-    val offsetYDp = remember(reactionToken) { Animatable(0f) }
-    val alphaAnim = remember(reactionToken) { Animatable(1f) }
-
-    LaunchedEffect(reactionToken) {
-        offsetYDp.snapTo(0f)
-        alphaAnim.snapTo(1f)
-        launch {
-            offsetYDp.animateTo(
-                targetValue = -22f,
-                animationSpec = tween(durationMillis = 1_100)
-            )
-        }
-        launch {
-            delay(500L)
-            alphaAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 600)
-            )
-        }
-    }
-
-    Canvas(
-        modifier = modifier
-            .offset(y = offsetYDp.value.dp)
-            .alpha(alphaAnim.value)
-            .size(size)
-    ) {
-        drawImage(
-            image = bitmap,
-            dstSize = IntSize(
-                width = this.size.width.roundToInt().coerceAtLeast(1),
-                height = this.size.height.roundToInt().coerceAtLeast(1)
-            ),
-            filterQuality = FilterQuality.None
-        )
     }
 }
 

@@ -242,10 +242,18 @@ class CafeViewModel(
         val cat = slot.ownedCat ?: return
 
         val isSick = slot.status == CafeSlotStatus.SICK || cat.healthStatus == CatHealthStatus.SICK
+        if (!isSick && slot.status == CafeSlotStatus.SLEEP) {
+            return
+        }
         val reactionPose = if (isSick) {
-            CatPose.FERAL
+            CatPose.HISS
         } else {
-            val reactions = CatCatalog.healthyTapReactions
+            val isLyingSlot = slot.slotNumber % 2 == 0
+            val reactions = if (isLyingSlot) {
+                CatCatalog.lieTapReactions
+            } else {
+                CatCatalog.sitTapReactions
+            }
             reactions[random.nextInt(reactions.size)]
         }
         val overlayKey = if (isSick) {

@@ -69,21 +69,13 @@ fun CatSprite(
         null
     }
 
-    val sickThermometerBitmap = if (showSickOverlay) {
-        ImageBitmap.imageResource(SpriteMapper.drawableRes(SpriteKey.OVERLAY_SICK_THERMOMETER))
-    } else {
-        null
-    }
-    val extraOverlayBitmap = overlayKey?.let { key ->
-        ImageBitmap.imageResource(SpriteMapper.drawableRes(key))
-    }
-
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val frameWidth = (spriteSheet.width / safeFrameCount).coerceAtLeast(1)
+            val sheetFrames = spec.totalFramesInSheet.coerceAtLeast(safeFrameCount)
+            val frameWidth = (spriteSheet.width / sheetFrames).coerceAtLeast(1)
             val srcOffset = IntOffset(x = frameIndex * frameWidth, y = 0)
             val srcSize = IntSize(width = frameWidth, height = spriteSheet.height)
             val dstSize = IntSize(
@@ -101,41 +93,65 @@ fun CatSprite(
             )
         }
 
-        if (sickThermometerBitmap != null) {
-            Canvas(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-size * 0.08f), y = size * 0.14f)
-                    .size(size * 0.30f)
-            ) {
-                drawImage(
-                    image = sickThermometerBitmap,
-                    dstSize = IntSize(
-                        width = this.size.width.toInt().coerceAtLeast(1),
-                        height = this.size.height.toInt().coerceAtLeast(1)
-                    ),
-                    filterQuality = FilterQuality.None
-                )
-            }
+        if (showSickOverlay) {
+            AnimatedOverlaySprite(
+                overlayKey = SpriteKey.OVERLAY_SICK_THERMOMETER,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
-        if (extraOverlayBitmap != null) {
-            Canvas(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = (-size * 0.08f))
-                    .size(size * 0.32f)
-            ) {
-                drawImage(
-                    image = extraOverlayBitmap,
-                    dstSize = IntSize(
-                        width = this.size.width.toInt().coerceAtLeast(1),
-                        height = this.size.height.toInt().coerceAtLeast(1)
-                    ),
-                    filterQuality = FilterQuality.None
-                )
+        if (overlayKey != null) {
+            AnimatedOverlaySprite(
+                overlayKey = overlayKey,
+                loop = overlayKey != SpriteKey.OVERLAY_PET_HEARTS,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
+fun AnimatedOverlaySprite(
+    overlayKey: SpriteKey,
+    modifier: Modifier = Modifier,
+    loop: Boolean = true
+) {
+    val spec = CatCatalog.overlayAnimationFor(overlayKey)
+    val bitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(overlayKey))
+    val safeFrameCount = spec.frameCount.coerceAtLeast(1)
+    val frameDelayMs = (1000L / spec.fps.coerceAtLeast(1)).coerceAtLeast(16L)
+
+    var frameIndex by remember(overlayKey, safeFrameCount, loop) { mutableIntStateOf(0) }
+    LaunchedEffect(overlayKey, safeFrameCount, frameDelayMs, loop) {
+        frameIndex = 0
+        if (safeFrameCount > 1) {
+            if (loop) {
+                while (true) {
+                    delay(frameDelayMs)
+                    frameIndex = (frameIndex + 1) % safeFrameCount
+                }
+            } else {
+                for (next in 1 until safeFrameCount) {
+                    delay(frameDelayMs)
+                    frameIndex = next
+                }
             }
         }
+    }
+
+    Canvas(modifier = modifier) {
+        val frameWidth = (bitmap.width / safeFrameCount).coerceAtLeast(1)
+        drawImage(
+            image = bitmap,
+            srcOffset = IntOffset(x = frameIndex * frameWidth, y = 0),
+            srcSize = IntSize(width = frameWidth, height = bitmap.height),
+            dstOffset = IntOffset.Zero,
+            dstSize = IntSize(
+                width = this.size.width.toInt().coerceAtLeast(1),
+                height = this.size.height.toInt().coerceAtLeast(1)
+            ),
+            filterQuality = FilterQuality.None
+        )
     }
 }
 
@@ -147,13 +163,13 @@ private fun CatSpriteLightPreview() {
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CatCatalog.animationFor(1, CatPose.IDLE)?.let {
+            CatCatalog.animationFor(1, CatPose.IDLE_SIT)?.let {
                 CatSprite(spec = it, overlayKey = SpriteKey.OVERLAY_PET_HEARTS)
             }
             CatCatalog.animationFor(2, CatPose.SLEEP)?.let {
                 CatSprite(spec = it, overlayKey = SpriteKey.OVERLAY_SLEEP_ZZZ)
             }
-            CatCatalog.animationFor(3, CatPose.FERAL)?.let {
+            CatCatalog.animationFor(3, CatPose.HISS)?.let {
                 CatSprite(spec = it, isSick = true, overlayKey = SpriteKey.OVERLAY_SICK_PET_REACTION)
             }
         }
@@ -168,10 +184,10 @@ private fun CatSpriteDarkPreview() {
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CatCatalog.animationFor(1, CatPose.IDLE)?.let {
+            CatCatalog.animationFor(1, CatPose.IDLE_SIT)?.let {
                 CatSprite(spec = it, isSick = true)
             }
-            CatCatalog.animationFor(3, CatPose.IDLE)?.let {
+            CatCatalog.animationFor(3, CatPose.IDLE_LIE)?.let {
                 CatSprite(spec = it)
             }
         }

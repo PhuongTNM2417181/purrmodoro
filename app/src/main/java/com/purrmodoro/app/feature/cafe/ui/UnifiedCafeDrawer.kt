@@ -1,6 +1,8 @@
 package com.purrmodoro.app.feature.cafe.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -9,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
 import com.purrmodoro.app.core.ui.components.CatHpBar
@@ -271,9 +277,7 @@ private fun CatdexTabContent(
         ?.ownedQuantity
         ?: 0
 
-    var selectedCatId by remember(uiState.ownedCats) {
-        mutableStateOf(uiState.ownedCats.firstOrNull()?.catId ?: CatCatalog.species.first().catId)
-    }
+    var detailCatId by remember { mutableStateOf<Int?>(null) }
 
     // Banner when opened from an empty CafeSlot ("+ Place cat")
     val pendingSlot = uiState.pendingTargetSlotNumber
@@ -307,15 +311,17 @@ private fun CatdexTabContent(
         }
     }
 
-    // 3-column Catdex Grid (Mochi, Matcha, Yuzu)
+    // 3-column Catdex Grid (Mochi, Matcha, Yuzu) — equal height cells
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         CatCatalog.species.forEach { species ->
             val ownedCat = ownedByCatId[species.catId]
             val occupiedSlot = ownedCat?.let { slotByOwnedCatId[it.ownedCatId] }
-            val isSelected = selectedCatId == species.catId
+            val isSelected = detailCatId == species.catId
 
             CatdexGridCell(
                 species = species,
@@ -323,51 +329,84 @@ private fun CatdexTabContent(
                 occupiedSlotNumber = occupiedSlot?.slotNumber,
                 isSelected = isSelected,
                 onClick = {
-                    selectedCatId = species.catId
-                    if (pendingSlot != null && ownedCat != null) {
+                    if (pendingSlot != null && ownedCat != null && ownedCat.healthStatus != CatHealthStatus.SICK) {
                         onEvent(CafeUiEvent.OnPlaceOrSwapCat(ownedCat.ownedCatId, pendingSlot))
+                    } else {
+                        detailCatId = species.catId
                     }
                 },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
             )
         }
     }
 
-    // Detail & Two-Way Cafe Slot Actions for the selected unlocked cat
-    val selectedOwnedCat = ownedByCatId[selectedCatId]
-    if (selectedOwnedCat != null) {
-        SelectedCatActionCard(
-            cat = selectedOwnedCat,
-            occupiedSlot = slotByOwnedCatId[selectedOwnedCat.ownedCatId],
-            allSlots = uiState.cafeSlots,
-            catFoodQuantity = catFoodQuantity,
-            onEvent = onEvent
-        )
-    } else {
-        val lockedSpecies = CatCatalog.getById(selectedCatId)
-        if (lockedSpecies != null) {
-            PurrCard(
-                containerColor = colors.surfaceSubtle,
-                contentPadding = PaddingValues(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "???",
-                        style = typography.titleCard,
-                        color = colors.textPrimary
-                    )
-                    RarityBadge(rarity = lockedSpecies.rarity)
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Complete Focus sessions with a healthy companion (and optional Bait) to discover this cat!",
-                    style = typography.bodyRegular,
-                    color = colors.textSecondary
+    // Modal Dialog for inspecting/managing the tapped cat (scales cleanly as more cats are added)
+    val activeDetailId = detailCatId
+    if (activeDetailId != null) {
+        val selectedOwnedCat = ownedByCatId[activeDetailId]
+        val lockedSpecies = CatCatalog.getById(activeDetailId)
+
+        Dialog(onDismissRequest = { detailCatId = null }) {
+            if (selectedOwnedCat != null) {
+                SelectedCatActionCard(
+                    cat = selectedOwnedCat,
+                    occupiedSlot = slotByOwnedCatId[selectedOwnedCat.ownedCatId],
+                    allSlots = uiState.cafeSlots,
+                    catFoodQuantity = catFoodQuantity,
+                    onEvent = { event ->
+                        onEvent(event)
+                        if (event is CafeUiEvent.OnSelectDrawerTab) {
+                            detailCatId = null
+                        }
+                    },
+                    onDismiss = { detailCatId = null }
                 )
+            } else if (lockedSpecies != null) {
+                PurrCard(
+                    emphasized = true,
+                    containerColor = colors.surface,
+                    contentPadding = PaddingValues(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "???",
+                                style = typography.titleCard,
+                                color = colors.textPrimary
+                            )
+                            RarityBadge(rarity = lockedSpecies.rarity)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(shapes.small)
+                                .clickable(role = Role.Button, onClick = { detailCatId = null }),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "×",
+                                style = typography.headlineScreen,
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Complete Focus sessions with a healthy companion (and optional Bait) to discover this cat!",
+                        style = typography.bodyRegular,
+                        color = colors.textSecondary
+                    )
+                }
             }
         }
     }
@@ -386,24 +425,65 @@ private fun CatdexGridCell(
     val typography = PurrmodoroTheme.typography
     val shapes = PurrmodoroTheme.shapes
     val isSick = ownedCat?.healthStatus == CatHealthStatus.SICK
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val ledgeHeight = 3.dp
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed) 2.dp else 0.dp,
+        animationSpec = tween(durationMillis = 60),
+        label = "CatdexCellPressOffset"
+    )
 
-    PurrCard(
-        active = isSelected && ownedCat != null,
-        emphasized = isSelected && ownedCat == null,
-        containerColor = if (ownedCat != null) colors.surface else colors.surfaceSubtle,
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+    val isActive = isSelected && ownedCat != null
+    val isEmphasized = isSelected && ownedCat == null
+    val borderColor = when {
+        isActive -> colors.primary
+        isEmphasized -> colors.inkBorder
+        else -> colors.border
+    }
+    val ledgeColor = when {
+        isActive -> colors.primary
+        isEmphasized -> colors.surfaceLedge
+        else -> colors.border
+    }
+    val borderWidth = if (isActive || isEmphasized) 2.dp else 1.5.dp
+    val containerColor = if (ownedCat != null) colors.surface else colors.surfaceSubtle
+
+    Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 148.dp)
-            .clip(shapes.medium)
-            .clickable(role = Role.Button, onClick = onClick)
+            .defaultMinSize(minHeight = 160.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
     ) {
+        // Stationary 2D bottom ledge
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(top = ledgeHeight)
+                .clip(shapes.medium)
+                .background(ledgeColor)
+        )
+
+        // Tactile card face that depresses smoothly on press
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .padding(bottom = ledgeHeight)
+                .offset(y = pressOffset)
+                .clip(shapes.medium)
+                .background(containerColor)
+                .border(borderWidth, borderColor, shapes.medium)
+                .padding(horizontal = 4.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (ownedCat != null) {
-                val spec = CatCatalog.animationFor(species.catId, CatPose.IDLE)
+                val spec = CatCatalog.animationFor(species.catId, CatPose.IDLE_SIT)
                 if (spec != null) {
                     CatSprite(
                         spec = spec,
@@ -424,7 +504,7 @@ private fun CatdexGridCell(
                 CatHpBar(
                     healthPoint = ownedCat.healthPoint,
                     maxHealthPoint = EconomyConfig.MAX_CAT_HP,
-                    barHeight = 6.dp,
+                    barHeight = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
                 val (statusLabel, statusColor) = when {
@@ -460,6 +540,7 @@ private fun CatdexGridCell(
                     maxLines = 1
                 )
                 RarityBadge(rarity = species.rarity)
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Locked",
                     style = typography.labelBadge,
@@ -477,10 +558,12 @@ private fun SelectedCatActionCard(
     occupiedSlot: CafeSlot?,
     allSlots: List<CafeSlot>,
     catFoodQuantity: Int,
-    onEvent: (CafeUiEvent) -> Unit
+    onEvent: (CafeUiEvent) -> Unit,
+    onDismiss: (() -> Unit)? = null
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
+    val shapes = PurrmodoroTheme.shapes
     val isSick = cat.healthStatus == CatHealthStatus.SICK
     val isInjured = !isSick && cat.healthPoint < EconomyConfig.MAX_CAT_HP
 
@@ -494,7 +577,7 @@ private fun SelectedCatActionCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CatCatalog.animationFor(cat.catId, CatPose.IDLE)?.let { spec ->
+            CatCatalog.animationFor(cat.catId, CatPose.IDLE_SIT)?.let { spec ->
                 CatSprite(
                     spec = spec,
                     size = 64.dp,
@@ -509,15 +592,36 @@ private fun SelectedCatActionCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = cat.species.name,
-                        style = typography.titleCard,
-                        color = colors.textPrimary
-                    )
-                    RarityBadge(rarity = cat.species.rarity)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = cat.species.name,
+                            style = typography.titleCard,
+                            color = colors.textPrimary
+                        )
+                        RarityBadge(rarity = cat.species.rarity)
+                    }
+                    if (onDismiss != null) {
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(shapes.small)
+                                .clickable(role = Role.Button, onClick = onDismiss),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "×",
+                                style = typography.headlineScreen,
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
                 }
 
                 val statusText = when {

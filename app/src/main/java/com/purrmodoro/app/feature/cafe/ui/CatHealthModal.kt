@@ -281,7 +281,7 @@ private fun CatHealthRowCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CatCatalog.animationFor(cat.catId, CatPose.IDLE)?.let { spec ->
+            CatCatalog.animationFor(cat.catId, CatPose.IDLE_SIT)?.let { spec ->
                 CatSprite(
                     spec = spec,
                     size = 56.dp,

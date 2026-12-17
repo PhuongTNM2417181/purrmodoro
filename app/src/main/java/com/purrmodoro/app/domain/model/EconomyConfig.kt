@@ -62,10 +62,11 @@ object EconomyConfig {
     val RARITY_WEIGHTS_PREMIUM_BAIT = RarityWeights(basic = 0.35, epic = 0.40, legendary = 0.25)
 
     // Static normalized image-relative anchors for CafeSlot 1..3 on BG_CAFE
+    // Slot 1: Left sofa armchair, Slot 2: Bottom-left bean bag, Slot 3: Right sofa armchair
     val CAFE_SLOT_ANCHORS: Map<Int, CafeSlotAnchor> = mapOf(
-        1 to CafeSlotAnchor(slotNumber = 1, anchorX = 0.50f, anchorY = 0.72f),
-        2 to CafeSlotAnchor(slotNumber = 2, anchorX = 0.24f, anchorY = 0.72f),
-        3 to CafeSlotAnchor(slotNumber = 3, anchorX = 0.76f, anchorY = 0.72f)
+        1 to CafeSlotAnchor(slotNumber = 1, anchorX = 0.48f, anchorY = 0.59f),
+        2 to CafeSlotAnchor(slotNumber = 2, anchorX = 0.14f, anchorY = 0.84f),
+        3 to CafeSlotAnchor(slotNumber = 3, anchorX = 0.75f, anchorY = 0.59f)
     )
 
     // Debug-Only Demo Constant

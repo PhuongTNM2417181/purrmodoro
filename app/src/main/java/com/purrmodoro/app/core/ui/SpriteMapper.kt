@@ -8,31 +8,43 @@ object SpriteMapper {
 
     @DrawableRes
     fun drawableRes(key: SpriteKey): Int = when (key) {
-        SpriteKey.CAT_MOCHI_IDLE -> R.drawable.cat_mochi_idle
-        SpriteKey.CAT_MOCHI_SLEEP -> R.drawable.cat_mochi_sleep
-        SpriteKey.CAT_MOCHI_LICK_PAW -> R.drawable.cat_mochi_lick_paw
-        SpriteKey.CAT_MOCHI_YAWN -> R.drawable.cat_mochi_yawn
-        SpriteKey.CAT_MOCHI_MEOW -> R.drawable.cat_mochi_meow
-        SpriteKey.CAT_MOCHI_FERAL -> R.drawable.cat_mochi_feral
+        SpriteKey.CAT_GINGER_IDLE_SIT -> R.drawable.cat_ginger_idle_sit
+        SpriteKey.CAT_GINGER_IDLE_LIE -> R.drawable.cat_ginger_idle_lie
+        SpriteKey.CAT_GINGER_SLEEP -> R.drawable.cat_ginger_sleep
+        SpriteKey.CAT_GINGER_WASH_SIT -> R.drawable.cat_ginger_wash_sit
+        SpriteKey.CAT_GINGER_WASH_LIE -> R.drawable.cat_ginger_wash_lie
+        SpriteKey.CAT_GINGER_SCRATCH -> R.drawable.cat_ginger_scratch
+        SpriteKey.CAT_GINGER_MEOW_SIT -> R.drawable.cat_ginger_meow_sit
+        SpriteKey.CAT_GINGER_MEOW_LIE -> R.drawable.cat_ginger_meow_lie
+        SpriteKey.CAT_GINGER_YAWN -> R.drawable.cat_ginger_yawn
+        SpriteKey.CAT_GINGER_HISS -> R.drawable.cat_ginger_hiss
 
-        SpriteKey.CAT_MATCHA_IDLE -> R.drawable.cat_matcha_idle
-        SpriteKey.CAT_MATCHA_SLEEP -> R.drawable.cat_matcha_sleep
-        SpriteKey.CAT_MATCHA_LICK_PAW -> R.drawable.cat_matcha_lick_paw
-        SpriteKey.CAT_MATCHA_YAWN -> R.drawable.cat_matcha_yawn
-        SpriteKey.CAT_MATCHA_MEOW -> R.drawable.cat_matcha_meow
-        SpriteKey.CAT_MATCHA_FERAL -> R.drawable.cat_matcha_feral
+        SpriteKey.CAT_GREY_IDLE_SIT -> R.drawable.cat_grey_idle_sit
+        SpriteKey.CAT_GREY_IDLE_LIE -> R.drawable.cat_grey_idle_lie
+        SpriteKey.CAT_GREY_SLEEP -> R.drawable.cat_grey_sleep
+        SpriteKey.CAT_GREY_WASH_SIT -> R.drawable.cat_grey_wash_sit
+        SpriteKey.CAT_GREY_WASH_LIE -> R.drawable.cat_grey_wash_lie
+        SpriteKey.CAT_GREY_SCRATCH -> R.drawable.cat_grey_scratch
+        SpriteKey.CAT_GREY_MEOW_SIT -> R.drawable.cat_grey_meow_sit
+        SpriteKey.CAT_GREY_MEOW_LIE -> R.drawable.cat_grey_meow_lie
+        SpriteKey.CAT_GREY_YAWN -> R.drawable.cat_grey_yawn
+        SpriteKey.CAT_GREY_HISS -> R.drawable.cat_grey_hiss
 
-        SpriteKey.CAT_YUZU_IDLE -> R.drawable.cat_yuzu_idle
-        SpriteKey.CAT_YUZU_SLEEP -> R.drawable.cat_yuzu_sleep
-        SpriteKey.CAT_YUZU_LICK_PAW -> R.drawable.cat_yuzu_lick_paw
-        SpriteKey.CAT_YUZU_YAWN -> R.drawable.cat_yuzu_yawn
-        SpriteKey.CAT_YUZU_MEOW -> R.drawable.cat_yuzu_meow
-        SpriteKey.CAT_YUZU_FERAL -> R.drawable.cat_yuzu_feral
+        SpriteKey.CAT_WHITE_IDLE_SIT -> R.drawable.cat_white_idle_sit
+        SpriteKey.CAT_WHITE_IDLE_LIE -> R.drawable.cat_white_idle_lie
+        SpriteKey.CAT_WHITE_SLEEP -> R.drawable.cat_white_sleep
+        SpriteKey.CAT_WHITE_WASH_SIT -> R.drawable.cat_white_wash_sit
+        SpriteKey.CAT_WHITE_WASH_LIE -> R.drawable.cat_white_wash_lie
+        SpriteKey.CAT_WHITE_SCRATCH -> R.drawable.cat_white_scratch
+        SpriteKey.CAT_WHITE_MEOW_SIT -> R.drawable.cat_white_meow_sit
+        SpriteKey.CAT_WHITE_MEOW_LIE -> R.drawable.cat_white_meow_lie
+        SpriteKey.CAT_WHITE_YAWN -> R.drawable.cat_white_yawn
+        SpriteKey.CAT_WHITE_HISS -> R.drawable.cat_white_hiss
 
-        SpriteKey.OVERLAY_SICK_THERMOMETER -> R.drawable.sick_thermometer
-        SpriteKey.OVERLAY_SLEEP_ZZZ -> R.drawable.sleep_zzz
-        SpriteKey.OVERLAY_PET_HEARTS -> R.drawable.pet_hearts
-        SpriteKey.OVERLAY_SICK_PET_REACTION -> R.drawable.sick_pet_reaction
+        SpriteKey.OVERLAY_SICK_THERMOMETER -> R.drawable.overlay_sick_thermometer
+        SpriteKey.OVERLAY_SLEEP_ZZZ -> R.drawable.overlay_sleep_zzz
+        SpriteKey.OVERLAY_PET_HEARTS -> R.drawable.overlay_pet_hearts
+        SpriteKey.OVERLAY_SICK_PET_REACTION -> R.drawable.overlay_sick_pet_reaction
 
         SpriteKey.BG_CAFE -> R.drawable.cafe_bg
         SpriteKey.ICON_COIN_FISH -> R.drawable.coin_fish
