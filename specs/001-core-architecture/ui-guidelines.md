@@ -11,9 +11,10 @@
 - **Theme Concept**: **Cozy Cat Cafe × Retro Pixel Art** — Warm Cream paper backdrop in Light Mode and **Espresso Night Mode** for Dark Mode, paired with clean surface cards, tactile espresso typography, and crisp pixel-art sprites.
 - **Dual-Theme Support**: `PurrmodoroTheme` exposes semantic color tokens for both **Warm Cream Light Mode** and **Espresso Night Dark Mode** so screens adapt seamlessly to system theme or user preference without hardcoded colors in `feature/`.
 - **UI Copy Language**: **English** for all UI labels, buttons, badges, and dialogs, paired with fonts that fully support **Vietnamese diacritics** (e.g., for user-created Task titles, Tags, and Cat names if localized).
-- **Surface & Elevation Language**:
-  - **Flat Material 3**: `0.dp` shadow elevation across all cards, buttons, and HUD pills (no drop shadows).
-  - **Crisp Borders**: Use `1.dp` (`Border`) for default cards/inputs and `1.5.dp`–`2.dp` (`TextPrimary` or `Primary`) for active states, floating HUD elements on the Cafe background, and primary dialogs.
+- **Surface & Elevation Language (Smooth Rounded 2D Bottom-Ledge)**:
+  - **Zero Blur Shadows**: `0.dp` Material drop shadow elevation across all cards, buttons, and HUD pills.
+  - **Smooth Rounded Continuous Borders**: All UI chrome (buttons, cards, HP bar frames, HUD pills, rarity badges, segmented tabs, and bottom dock) uses continuous smooth `RoundedCornerShape` borders — **never** jagged/notched pixelated borders. Pixel art is reserved for sprites, icons (`FilterQuality.None`), and `Silkscreen` display typography.
+  - **Tactile 2D Bottom-Ledge**: Interactive surfaces (`PurrButton`, `RetroHudPill`, `RetroMenuButton`, `PurrSegmentedTabs`, Bottom Dock, and emphasized `PurrCard`) pair a crisp `1.5.dp`–`2.dp` `InkBorder` stroke with a solid `2.dp`–`4.dp` rounded bottom ledge in `InkBorder` (or `SurfaceLedge` in Dark Mode) that depresses on press. Default list cards use `1.dp`–`1.5.dp` `Border` with an optional subtle ledge.
 - **Edge-to-Edge & System Insets (`targetSdk = 37`)**:
   - The Home (`Cafe`) tab renders its pixel top-down cafe background **full-bleed** across the entire tab viewport behind floating HUD controls.
   - All floating top HUD elements on `Cafe` MUST apply `statusBarsPadding()` and `displayCutoutPadding()`; the Bottom Navigation Bar and sticky bottom action bars MUST apply `navigationBarsPadding()`.
@@ -25,29 +26,32 @@
 
 All colors MUST be defined in `core/theme/Color.kt` and exposed via `PurrmodoroTheme`. **Hardcoding `Color(0x...)` inside `feature/` is prohibited.**
 
-### 2.1 Core Palette (Light Mode — Warm Cream)
+### 2.1 Core Palette (Light Mode — Warm Cream × Dusty Rose)
 
 | Token Name | Hex | Role & Usage |
 | :--- | :--- | :--- |
 | `Background` | `#FAF7F2` | Default screen background (`Tasks`, `Stats`, `Focus Session`) |
-| `Surface` | `#FFFFFF` | Card backgrounds, modal sheets, Top App Bar, Bottom Nav, floating HUD base (`95%` alpha over Cafe) |
-| `SurfaceSubtle` | `#F2EAE0` | Subtle containers, inactive pill tracks, filter chips, daily cap banner, HP bar track |
-| `Border` | `#E8DDD0` | Default `1.dp` dividers, card borders, input outlines |
-| `Primary` | `#C85A32` | Primary CTAs (`FOCUS NOW`, `START FOCUS`), compact `Focus` task buttons, active Bottom Nav indicator, active chart stroke & gradient base *(darkened from `#D96B43` for ~4.3–4.5:1 WCAG contrast with `OnPrimary`)* |
-| `Secondary` | `#5E9A7E` | Positive/completed indicators (`✓ Eligible +20 coin`, `Cat Food` cure/heal feedback, healthy HP bar fill) |
-| `AccentCoin` | `#E6A119` | `Fish Coin` badge accent, coin reward highlights, Streak badge accent |
-| `ErrorSick` | `#D64F4F` | `SICK` badges, `OVERDUE` badges, `Give Up` warning/hold progress, low HP warning (`<= 25%`) |
-| `TextPrimary` | `#2D231E` | Primary headings, timer digits, body text, strong HUD/dialog outlines |
+| `Surface` | `#FFFDF9` | Card backgrounds, modal sheets, Top App Bar, Outline buttons, HUD value surface (`95%` alpha over Cafe) |
+| `SurfaceSubtle` | `#EFE8DC` | Subtle containers, Bottom Dock base, inactive pill tracks, filter chips, daily cap banner, HP bar track |
+| `Border` | `#D8CCC0` | Default `1.dp`–`1.5.dp` dividers, subtle card borders, input outlines |
+| `InkBorder` | `#2D231E` | Crisp `1.5.dp`–`2.dp` continuous outlines & 2D tactile bottom ledges for buttons, HUD pills, segmented tabs, and dock |
+| `SurfaceLedge` | `#2D231E` | Solid 2D bottom-ledge fill under buttons, HUD pills, and emphasized cards |
+| `Primary` | `#B86B77` | Dusty Rose — Primary CTAs (`FOCUS NOW`, `START FOCUS`), active segmented tab, elevated `Cafe` center dock button, active chart stroke & gradient base |
+| `Secondary` | `#688255` | Matcha Olive — Positive/completed indicators (`✓ Eligible +20 coin`, `CURE` / heal actions, healthy HP bar segments `>50%`) |
+| `AccentCoin` | `#E2B455` | Honey Gold — `Fish Coin` badge accent, `MENU` HUD button fill, coin reward highlights, mid HP segments (`26%–50%`) |
+| `ErrorSick` | `#C94F42` | Warm Brick Red — `SICK` badges, `OVERDUE` badges, `GIVE UP` danger button, low HP segments (`<= 25%`), `MENU` notification dot |
+| `HudStreak` | `#E8853D` | Warm Flame Orange — Left icon-block fill on the Streak `RetroHudPill` |
+| `TextPrimary` | `#2D231E` | Primary headings, timer digits, body text, strong outlines |
 
-> **Contrast Note**: `TextSecondary` (`#7A6A5F`) on `SurfaceSubtle` (`#F2EAE0`) sits near the 4.3:1 boundary; avoid placing tiny/low-weight `TextSecondary` captions on `SurfaceSubtle` surfaces—use `TextPrimary` when small labels need crisp legibility.
+> **Contrast Note**: `TextSecondary` (`#7A6A5F`) on `SurfaceSubtle` (`#EFE8DC`) sits near the 4.3:1 boundary; avoid placing tiny/low-weight `TextSecondary` captions on `SurfaceSubtle` surfaces—use `TextPrimary` when small labels need crisp legibility.
 
 ### 2.2 Supporting Semantic Tokens (Light Mode)
 
 | Token Name | Hex | Role & Usage |
 | :--- | :--- | :--- |
 | `TextSecondary` | `#7A6A5F` | Captions, timestamps, inactive tab labels, helper notes (`0/25m`) |
-| `OnPrimary` | `#FFFFFF` | Text/icons on `Primary` buttons |
-| `OnAccent` | `#2D231E` | Text/icons on `AccentCoin` highlights |
+| `OnPrimary` | `#FFFDF9` | Text/icons on `Primary`, `Secondary`, and `ErrorSick` buttons |
+| `OnAccent` | `#2D231E` | Text/icons on `AccentCoin` (`MENU` button, gold highlights) |
 | `Scrim` | `#2D231E` (`50%` alpha) | Modal/bottom-sheet backdrop scrim |
 | `SickCatTint` | `#4B3F8F` | **Blue-Violet** color filter applied programmatically to `SICK` cat sprites across all poses/reactions (`IDLE`, `SLEEP`, `FERAL`) — MUST use translucent `BlendMode.SrcAtop` (`35%–45%` alpha) or `BlendMode.Modulate`, never default `BlendMode.SrcIn`, so pixel-art facial features and outlines remain clearly visible without duplicating tinted PNGs |
 
@@ -57,36 +61,39 @@ Harmonized with the warm cafe palette for `Catdex` cards, `RarityBadge`, and `Ga
 
 | Token Name | Hex | Background Tint (`Bg`) | Rarity |
 | :--- | :--- | :--- | :--- |
-| `RarityBasic` | `#8C7B70` | `RarityBasicBg = #F2EAE0` | `BASIC` (1 cat) |
-| `RarityEpic` | `#7B61B8` | `RarityEpicBg = #F0EAF8` | `EPIC` (1 cat) |
-| `RarityLegendary` | `#D99116` | `RarityLegendaryBg = #FCF3DF` | `LEGENDARY` (1 cat) |
+| `RarityBasic` | `#7A6A5F` | `RarityBasicBg = #EFE8DC` | `BASIC` (1 cat) |
+| `RarityEpic` | `#7B61B8` | `RarityEpicBg = #ECE5F8` | `EPIC` (1 cat) |
+| `RarityLegendary` | `#C98A1A` | `RarityLegendaryBg = #FBF0D3` | `LEGENDARY` (1 cat) |
 
 ### 2.4 Dark Mode Palette (Espresso Night Mode)
 
-Designed for comfortable late-night study sessions while preserving the cozy cafe identity. `PurrmodoroTheme` switches Light/Dark seamlessly via the same semantic token names (`feature/` never hardcodes theme branches):
+Designed for comfortable late-night study sessions while preserving the cozy cafe identity and 2D bottom-ledge depth. `PurrmodoroTheme` switches Light/Dark seamlessly via the same semantic token names (`feature/` never hardcodes theme branches):
 
 | Token Name | Hex | Role & Usage |
 | :--- | :--- | :--- |
-| `Background` | `#1A1412` | Espresso dark screen background (`Tasks`, `Stats`, `Focus Session`) |
-| `Surface` | `#261E1B` | Card backgrounds, modal sheets, Top App Bar, Bottom Nav, floating HUD base (`92%` alpha over Cafe) |
-| `SurfaceSubtle` | `#332924` | Subtle containers, inactive pill tracks, filter chips, daily cap banner, HP bar track |
-| `Border` | `#4A3C35` | Default `1.dp` dividers, card borders, input outlines |
-| `Primary` | `#E8825C` | Primary CTAs, active Bottom Nav indicator, active chart stroke & gradient base |
-| `Secondary` | `#76B89A` | Positive/completed indicators, cure/heal feedback, healthy HP bar fill |
-| `AccentCoin` | `#F2B84B` | `Fish Coin` badge accent, coin reward highlights, Streak badge accent |
-| `ErrorSick` | `#E86B6B` | `SICK` badges, `OVERDUE` badges, `Give Up` warning/hold progress, low HP warning (`<= 25%`) |
-| `TextPrimary` | `#F5EDE6` | Primary headings, timer digits, body text, strong HUD/dialog outlines |
+| `Background` | `#231B18` | Espresso dark screen background (`Tasks`, `Stats`, `Focus Session`) |
+| `Surface` | `#312622` | Card backgrounds, modal sheets, Top App Bar, Outline buttons, HUD value surface (`92%` alpha over Cafe) |
+| `SurfaceSubtle` | `#3E312B` | Subtle containers, Bottom Dock base, inactive pill tracks, filter chips, daily cap banner, HP bar track |
+| `Border` | `#4D3F37` | Default `1.dp`–`1.5.dp` dividers, subtle card borders, input outlines |
+| `InkBorder` | `#0F0B0A` | Deep espresso continuous `1.5.dp`–`2.dp` outline unified with `SurfaceLedge` |
+| `SurfaceLedge` | `#0F0B0A` | Deep espresso solid 2D bottom-ledge fill under buttons, HUD pills, and dock |
+| `Primary` | `#D68894` | Dusty Rose (lightened for dark contrast) — Primary CTAs, active tabs, center `Cafe` dock button |
+| `Secondary` | `#85A36E` | Matcha Olive (lightened) — Positive/completed indicators, cure/heal feedback, healthy HP bar segments |
+| `AccentCoin` | `#F0C466` | Honey Gold — `Fish Coin` badge accent, `MENU` button, mid HP segments |
+| `ErrorSick` | `#E36D60` | Warm Brick Red — `SICK`/`OVERDUE` badges, `GIVE UP`, low HP segments (`<= 25%`) |
+| `HudStreak` | `#F29A52` | Warm Flame Orange — Streak HUD icon-block fill |
+| `TextPrimary` | `#F5EDE6` | Primary headings, timer digits, body text |
 | `TextSecondary` | `#B5A59A` | Captions, timestamps, inactive tab labels, helper notes |
-| `OnPrimary` | `#1A1412` | High-contrast text/icons on `Primary` buttons |
+| `OnPrimary` | `#1A1412` | High-contrast text/icons on `Primary`, `Secondary`, and `ErrorSick` buttons |
 | `OnAccent` | `#1A1412` | High-contrast text/icons on `AccentCoin` highlights |
 | `Scrim` | `#000000` (`65%` alpha) | Modal/bottom-sheet backdrop scrim |
 | `SickCatTint` | `#6859B8` | **Blue-Violet** color filter for `SICK` cat sprites (translucent `BlendMode.SrcAtop` at `35%–45%` alpha, or `BlendMode.Modulate`) |
 
 | Rarity Token (Dark) | Hex | Background Tint (`Bg`) | Rarity |
 | :--- | :--- | :--- | :--- |
-| `RarityBasic` | `#B5A59A` | `RarityBasicBg = #332924` | `BASIC` |
+| `RarityBasic` | `#B5A59A` | `RarityBasicBg = #3E312B` | `BASIC` |
 | `RarityEpic` | `#B29CE8` | `RarityEpicBg = #2E2640` | `EPIC` |
-| `RarityLegendary` | `#F2B84B` | `RarityLegendaryBg = #3D3018` | `LEGENDARY` |
+| `RarityLegendary` | `#F0C466` | `RarityLegendaryBg = #3D3018` | `LEGENDARY` |
 
 ---
 
@@ -103,6 +110,7 @@ Two font families work together via `PurrmodoroTypography`:
 | `titleCard` | Sans-Serif | `16.sp` / `22.sp` | `Bold` | Task titles, modal headers, Shop item titles, KPI values |
 | `bodyRegular` | Sans-Serif | `14.sp` / `20.sp` | `Medium` / `Normal` | Descriptions, dialog copy, helper text, history rows |
 | `labelBadge` | Pixel / Mono-style | `11.sp` / `15.sp` | `Bold` | Rarity badges, priority/overdue pills, chart axes, HUD counters |
+| `buttonLabel` | Pixel / Display (`Silkscreen`) | `14.sp` / `18.sp` | `Bold` | Primary/Secondary/Outline/Danger button labels (`FOCUS NOW`, `CURE (1)`, `CANCEL`, `GIVE UP`) and segmented tabs |
 
 ### Truncation & Overflow Rules
 - **Active Task Banner**: `maxLines = 1` with `TextOverflow.Ellipsis`.
@@ -131,14 +139,14 @@ Two font families work together via `PurrmodoroTypography`:
 
 ## 5. Navigation & Screen Layouts (Wireframe v2 — 3-Tab Cafe-First)
 
-### 5.1 Bottom Navigation Bar (3 Tabs)
+### 5.1 Bottom Navigation Bar (3-Tab Handheld Retro Dock)
 
-Fixed `64.dp` height (`Surface` background, `1.dp` top `Border`), 3 equal tabs:
-1. **Left**: `Tasks`
-2. **Center (Default Home)**: `Cafe`
-3. **Right**: `Stats`
+Docked container (`SurfaceSubtle` fill, `2.dp` continuous rounded `InkBorder`, `3.dp` `SurfaceLedge` bottom lip, `navigationBarsPadding()`), 3 equal tabs:
+1. **Left**: `Tasks` (checklist icon)
+2. **Center (Default Home)**: `Cafe` (coffee cup icon)
+3. **Right**: `Stats` (bar chart icon)
 
-Active tab uses `Primary` icon/text + `2.dp` top indicator bar in `Primary` (or subtle `SurfaceSubtle` fill). Inactive tabs use `TextSecondary`.
+Whichever tab is **active** rises above the dock rail as a rounded tactile key (`Primary` fill, `OnPrimary` icon/label, `2.dp` `InkBorder`, `3.dp` `SurfaceLedge`). Inactive tabs sit flush on the dock rail using `TextPrimary`. All 3 tabs maintain `>= 48.dp` touch targets.
 
 ### 5.2 Shared Top App Bar & Active Timer Return Path
 
@@ -258,12 +266,15 @@ All reusable UI building blocks live in `core/ui/components/` and consume `Purrm
 
 | Component | Purpose & Rules |
 | :--- | :--- |
-| `CoinBadge` | Pill (`SurfaceSubtle` + `AccentCoin` border/icon) displaying `coin_fish.png` (`FilterQuality.None`) and animated integer coin count (`animateIntAsState`). |
-| `PurrButton` | Flat (`0.dp` elevation) rounded button with `1.5.dp` border and variants: `Primary` (`Primary` fill), `Secondary` (`Secondary` fill), `Outline` (`Surface` fill + `TextPrimary` border), `Danger` (`ErrorSick` fill/border). |
-| `PurrCard` | Standard container (`Surface` fill, `1.dp` `Border` stroke, `medium` `12.dp` radius, `0.dp` elevation). |
+| `CoinBadge` | Rounded pill (`Surface` + `1.5.dp` `InkBorder` / `AccentCoin` highlight) displaying `coin_fish.png` (`FilterQuality.None`) and animated integer coin count (`animateIntAsState`) in `Silkscreen` (`labelBadge`). |
+| `PurrButton` | Smooth rounded (`medium = 12.dp`) tactile **2D bottom-ledge** button (`0.dp` blur elevation, `2.dp` continuous `InkBorder`, `4.dp` solid `SurfaceLedge` lip that depresses on press, default `Silkscreen` `buttonLabel` text style) with variants: `Primary` (`Primary` fill), `Secondary` (`Secondary` fill), `Outline` (`Surface` fill), `Danger` (`ErrorSick` fill). |
+| `PurrCard` | Standard container (`Surface` fill, continuous `medium` `12.dp` rounded border, `0.dp` blur elevation, optional `2.dp`–`3.dp` `SurfaceLedge` bottom lip; `1.5.dp` `Border` default, `2.dp` `InkBorder` when `emphasized`, `Primary` when `active`). |
 | `CatSprite` | Renders a `SpriteKey` mapped exclusively via `core/ui/SpriteMapper.kt` from flat `res/drawable-nodpi/` resources (metadata in `domain/model/CatCatalog.kt`). MUST use `FilterQuality.None`. Supports frame-based sprite-sheet playback for base poses (`IDLE`, `SLEEP`), healthy tap reactions (`LICK_PAW`, `YAWN`, `MEOW` — chosen randomly on tap), and sick tap reaction (`FERAL`); optional `SickCatTint` (translucent `BlendMode.SrcAtop` at `35%–45%` alpha or `BlendMode.Modulate`, never `SrcIn`) applied programmatically across any pose/reaction; and untinted aligned status overlays (`sick_thermometer.png`, `sleep_zzz.png`, `pet_hearts.png`, `sick_pet_reaction.png`). |
-| `CatHpBar` | Compact horizontal bar (`SurfaceSubtle` track, `1.dp` `Border`, rounded `small`) using `Secondary` fill when healthy (`>50%`), `AccentCoin` when mid/low (`26%–50%`), and `ErrorSick` when critical/sick (`<=25%` or `0%`). |
-| `RarityBadge` | Compact pill (`labelBadge` typography) styled with `RarityBasic` / `RarityEpic` / `RarityLegendary` foreground and `*Bg` container colors. |
+| `CatHpBar` | **10-segment** discrete pixel HP bar inside a smooth rounded (`6.dp`) frame (`Surface` track, `1.5.dp` `InkBorder`), filling segments with `Secondary` when healthy (`>50%`), `AccentCoin` when mid/low (`26%–50%`), and `ErrorSick` when critical/sick (`<=25%` or `0%`). |
+| `RarityBadge` | Smooth rounded (`small = 8.dp`) badge (`labelBadge` `Silkscreen` typography, `1.5.dp` continuous border) styled with `RarityBasic` / `RarityEpic` / `RarityLegendary` foreground and `*Bg` container colors. |
+| `RetroHudPill` / `RetroMenuButton` | Split two-tone rounded HUD pills (`2.dp` `InkBorder` + `3.dp` `SurfaceLedge`: colored left icon block + `Surface` right `Silkscreen` value block) for Streak/Coin/HP, and Honey Gold `MENU` button with optional `ErrorSick` alert dot. |
+| `PurrSegmentedTabs` | Smooth rounded segmented tab bar (`2.dp` `InkBorder` + `3.dp` `SurfaceLedge`) with `Primary` active segment and `Surface` inactive segments (`Silkscreen` labels) shared across Cafe Drawer (`Catdex`/`Shop`/`Bag`), Focus/Break switcher, and Stats (`7d`/`30d`). |
+| `RetroIcons` | Minimal Compose `Canvas` placeholder icons (Flame, Heart, Book, Checklist, Coffee Cup, Bar Chart) used until dedicated pixel PNGs are supplied. |
 
 ---
 
