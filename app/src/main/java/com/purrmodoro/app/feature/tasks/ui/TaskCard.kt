@@ -21,70 +21,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
+import com.purrmodoro.app.core.ui.components.retroLedgeSurface
 import com.purrmodoro.app.domain.model.TaskPriority
 import com.purrmodoro.app.domain.model.TaskStatus
 import com.purrmodoro.app.feature.tasks.viewmodel.TaskCardUiModel
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-
-/**
- * Single-pass 2D retro card/button surface drawn with drawBehind (zero IntrinsicSize double-measure).
- */
-internal fun Modifier.retroLedgeSurface(
-    containerColor: Color,
-    borderColor: Color,
-    ledgeColor: Color,
-    cornerRadius: Dp = 12.dp,
-    borderWidth: Dp = 2.dp,
-    ledgeHeight: Dp = 3.dp
-): Modifier = this.drawBehind {
-    val radiusPx = cornerRadius.toPx()
-    val corner = CornerRadius(radiusPx, radiusPx)
-    val ledgePx = ledgeHeight.toPx()
-    val cardHeight = (size.height - ledgePx).coerceAtLeast(0f)
-
-    if (ledgePx > 0f) {
-        drawRoundRect(
-            color = ledgeColor,
-            topLeft = Offset(0f, ledgePx),
-            size = Size(size.width, cardHeight),
-            cornerRadius = corner
-        )
-    }
-    drawRoundRect(
-        color = containerColor,
-        topLeft = Offset.Zero,
-        size = Size(size.width, cardHeight),
-        cornerRadius = corner
-    )
-    val strokePx = borderWidth.toPx()
-    drawRoundRect(
-        color = borderColor,
-        topLeft = Offset(strokePx / 2f, strokePx / 2f),
-        size = Size(
-            (size.width - strokePx).coerceAtLeast(0f),
-            (cardHeight - strokePx).coerceAtLeast(0f)
-        ),
-        cornerRadius = corner,
-        style = Stroke(width = strokePx)
-    )
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -120,10 +72,10 @@ fun TaskCard(
         modifier = modifier
             .fillMaxWidth()
             .retroLedgeSurface(
+                shape = PurrmodoroTheme.shapes.medium,
                 containerColor = containerColor,
                 borderColor = borderColor,
                 ledgeColor = ledgeColor,
-                cornerRadius = 12.dp,
                 borderWidth = if (!isCompleted || model.isLockedByActiveTimer) 2.dp else 1.5.dp,
                 ledgeHeight = 3.dp
             )
@@ -178,9 +130,11 @@ fun TaskCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 task.tag?.let { tag ->
-                    val bg = TagColorUtils.parseTagHexColor(tag.customColorHex)
-                        ?: colors.surfaceSubtle
-                    val fg = TagColorUtils.contrastingTagTextColor(bg)
+                    val (bg, fg) = remember(tag.customColorHex, colors.surfaceSubtle) {
+                        val parsedBg = TagColorUtils.parseTagHexColor(tag.customColorHex)
+                            ?: colors.surfaceSubtle
+                        parsedBg to TagColorUtils.contrastingTagTextColor(parsedBg)
+                    }
                     TaskMetaBadge(
                         text = tag.name,
                         containerColor = bg,
@@ -286,10 +240,10 @@ internal fun CompactTaskActionButton(
         Box(
             modifier = Modifier
                 .retroLedgeSurface(
+                    shape = PurrmodoroTheme.shapes.small,
                     containerColor = containerColor,
                     borderColor = colors.inkBorder,
                     ledgeColor = colors.surfaceLedge,
-                    cornerRadius = 8.dp,
                     borderWidth = 1.5.dp,
                     ledgeHeight = 3.dp
                 )

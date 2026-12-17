@@ -45,8 +45,6 @@ data class TasksUiState(
     val dailyBonusCount: Int = 0,
     val dailyBonusCap: Int = EconomyConfig.TASK_DAILY_BONUS_CAP,
     val activeTimerLink: ActiveTimerLinkState = ActiveTimerLinkState(false, null),
-    val taskEditor: TaskEditorDraft? = null,
-    val tagEditor: TagEditorDraft? = null,
     val pendingDeleteTask: TaskItem? = null,
     val pendingDeleteTag: Tag? = null,
     val snackbarMessage: TasksSnackbarMessage? = null

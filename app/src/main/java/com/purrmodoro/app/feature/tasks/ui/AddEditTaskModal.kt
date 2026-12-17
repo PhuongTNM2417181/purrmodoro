@@ -64,6 +64,7 @@ import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrCard
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
+import com.purrmodoro.app.core.ui.components.retroLedgeSurface
 import com.purrmodoro.app.domain.model.Tag
 import com.purrmodoro.app.domain.model.TagColorPalette
 import com.purrmodoro.app.domain.model.TaskItem
@@ -110,10 +111,10 @@ fun AddEditTaskModal(
                 .fillMaxWidth()
                 .padding(horizontal = spacing.lg, vertical = spacing.xl)
                 .retroLedgeSurface(
+                    shape = PurrmodoroTheme.shapes.medium,
                     containerColor = colors.surface,
                     borderColor = colors.inkBorder,
                     ledgeColor = colors.surfaceLedge,
-                    cornerRadius = 12.dp,
                     borderWidth = 2.dp,
                     ledgeHeight = 3.dp
                 )
@@ -348,10 +349,10 @@ fun AddEditTaskModal(
                             Box(
                                 modifier = Modifier
                                     .retroLedgeSurface(
+                                        shape = PurrmodoroTheme.shapes.small,
                                         containerColor = colors.errorSick,
                                         borderColor = colors.inkBorder,
                                         ledgeColor = colors.surfaceLedge,
-                                        cornerRadius = 10.dp,
                                         borderWidth = 2.dp,
                                         ledgeHeight = 4.dp
                                     )
@@ -420,10 +421,10 @@ fun AddEditTaskModal(
                     .fillMaxWidth()
                     .padding(horizontal = spacing.lg)
                     .retroLedgeSurface(
+                        shape = PurrmodoroTheme.shapes.medium,
                         containerColor = colors.surface,
                         borderColor = colors.inkBorder,
                         ledgeColor = colors.surfaceLedge,
-                        cornerRadius = 12.dp,
                         borderWidth = 2.dp,
                         ledgeHeight = 3.dp
                     )
@@ -774,10 +775,10 @@ private fun PurrDatePickerDialog(
                 .fillMaxWidth()
                 .padding(horizontal = spacing.lg)
                 .retroLedgeSurface(
+                    shape = PurrmodoroTheme.shapes.medium,
                     containerColor = colors.surface,
                     borderColor = colors.inkBorder,
                     ledgeColor = colors.surfaceLedge,
-                    cornerRadius = 12.dp,
                     borderWidth = 2.dp,
                     ledgeHeight = 3.dp
                 )

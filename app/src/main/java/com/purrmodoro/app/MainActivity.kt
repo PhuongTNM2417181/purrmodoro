@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
                         val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
                         TasksScreen(
                             uiState = tasksUiState,
+                            taskEditorState = tasksViewModel.taskEditorState,
+                            tagEditorState = tasksViewModel.tagEditorState,
                             localDateResolver = appContainer.localDateResolver,
                             onEvent = tasksViewModel::onEvent,
                             onOpenActiveFocus = onOpenActiveFocus

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -44,14 +45,16 @@ class TasksViewModel(
     private data class LocalUiOverrides(
         val selectedStatusFilter: TaskFilter = TaskFilter.ALL,
         val selectedTagId: Long? = null,
-        val taskEditor: TaskEditorDraft? = null,
-        val tagEditor: TagEditorDraft? = null,
         val pendingDeleteTask: TaskItem? = null,
         val pendingDeleteTag: Tag? = null,
         val snackbarMessage: TasksSnackbarMessage? = null
     )
 
     private val localOverrides = MutableStateFlow(LocalUiOverrides())
+    private val _taskEditorState = MutableStateFlow<TaskEditorDraft?>(null)
+    val taskEditorState: StateFlow<TaskEditorDraft?> = _taskEditorState.asStateFlow()
+    private val _tagEditorState = MutableStateFlow<TagEditorDraft?>(null)
+    val tagEditorState: StateFlow<TagEditorDraft?> = _tagEditorState.asStateFlow()
     private val nowEpochMsFlow = MutableStateFlow(clockProvider.nowEpochMs())
     private val _effects = MutableSharedFlow<TasksUiEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<TasksUiEffect> = _effects.asSharedFlow()
@@ -120,15 +123,13 @@ class TasksViewModel(
             dailyBonusCount = snapshot.dailyBonusCount,
             dailyBonusCap = EconomyConfig.TASK_DAILY_BONUS_CAP,
             activeTimerLink = snapshot.activeTimerLink,
-            taskEditor = overrides.taskEditor,
-            tagEditor = overrides.tagEditor,
             pendingDeleteTask = overrides.pendingDeleteTask,
             pendingDeleteTag = overrides.pendingDeleteTag,
             snackbarMessage = overrides.snackbarMessage
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = TasksUiState()
     )
 
@@ -148,53 +149,44 @@ class TasksViewModel(
 
             TasksUiEvent.OpenCreateTaskModal -> {
                 val preselectedTagId = uiState.value.selectedTagId
-                localOverrides.update {
-                    it.copy(
-                        taskEditor = TaskEditorDraft(selectedTagId = preselectedTagId)
-                    )
-                }
+                _taskEditorState.value = TaskEditorDraft(selectedTagId = preselectedTagId)
             }
 
             is TasksUiEvent.OpenEditTaskModal -> {
                 val task = event.task
-                localOverrides.update {
-                    it.copy(
-                        taskEditor = TaskEditorDraft(
-                            editingTaskId = task.taskId,
-                            title = task.title,
-                            selectedTagId = task.tag?.tagId,
-                            priority = task.priority,
-                            deadlineEpochMs = task.deadlineEpochMs,
-                            originalDeadlineEpochMs = task.deadlineEpochMs
-                        )
-                    )
-                }
+                _taskEditorState.value = TaskEditorDraft(
+                    editingTaskId = task.taskId,
+                    title = task.title,
+                    selectedTagId = task.tag?.tagId,
+                    priority = task.priority,
+                    deadlineEpochMs = task.deadlineEpochMs,
+                    originalDeadlineEpochMs = task.deadlineEpochMs
+                )
             }
 
             TasksUiEvent.DismissTaskModal -> {
-                localOverrides.update { it.copy(taskEditor = null, tagEditor = null) }
+                _taskEditorState.value = null
+                _tagEditorState.value = null
             }
 
             is TasksUiEvent.UpdateTaskDraft -> {
-                localOverrides.update { state ->
-                    val draft = state.taskEditor ?: return@update state
-                    state.copy(
-                        taskEditor = draft.copy(
-                            title = event.title ?: draft.title,
-                            selectedTagId = if (event.clearTag) null else (event.tagId ?: draft.selectedTagId),
-                            priority = event.priority ?: draft.priority,
-                            deadlineEpochMs = if (event.clearDeadline) {
-                                null
-                            } else {
-                                event.deadlineEpochMs ?: draft.deadlineEpochMs
-                            },
-                            titleError = if (event.title != null) null else draft.titleError,
-                            deadlineError = if (event.clearDeadline || event.deadlineEpochMs != null) {
-                                null
-                            } else {
-                                draft.deadlineError
-                            }
-                        )
+                _taskEditorState.update { draft ->
+                    draft ?: return@update null
+                    draft.copy(
+                        title = event.title ?: draft.title,
+                        selectedTagId = if (event.clearTag) null else (event.tagId ?: draft.selectedTagId),
+                        priority = event.priority ?: draft.priority,
+                        deadlineEpochMs = if (event.clearDeadline) {
+                            null
+                        } else {
+                            event.deadlineEpochMs ?: draft.deadlineEpochMs
+                        },
+                        titleError = if (event.title != null) null else draft.titleError,
+                        deadlineError = if (event.clearDeadline || event.deadlineEpochMs != null) {
+                            null
+                        } else {
+                            draft.deadlineError
+                        }
                     )
                 }
             }
@@ -219,36 +211,28 @@ class TasksViewModel(
             }
 
             TasksUiEvent.OpenCreateTagEditor -> {
-                localOverrides.update {
-                    it.copy(tagEditor = TagEditorDraft(colorHex = TagColorPalette.DEFAULT_HEX))
-                }
+                _tagEditorState.value = TagEditorDraft(colorHex = TagColorPalette.DEFAULT_HEX)
             }
 
             is TasksUiEvent.OpenEditTagEditor -> {
-                localOverrides.update {
-                    it.copy(
-                        tagEditor = TagEditorDraft(
-                            editingTagId = event.tag.tagId,
-                            name = event.tag.name,
-                            colorHex = event.tag.customColorHex
-                        )
-                    )
-                }
+                _tagEditorState.value = TagEditorDraft(
+                    editingTagId = event.tag.tagId,
+                    name = event.tag.name,
+                    colorHex = event.tag.customColorHex
+                )
             }
 
             TasksUiEvent.DismissTagEditor -> {
-                localOverrides.update { it.copy(tagEditor = null) }
+                _tagEditorState.value = null
             }
 
             is TasksUiEvent.UpdateTagDraft -> {
-                localOverrides.update { state ->
-                    val draft = state.tagEditor ?: return@update state
-                    state.copy(
-                        tagEditor = draft.copy(
-                            name = event.name ?: draft.name,
-                            colorHex = event.colorHex ?: draft.colorHex,
-                            error = null
-                        )
+                _tagEditorState.update { draft ->
+                    draft ?: return@update null
+                    draft.copy(
+                        name = event.name ?: draft.name,
+                        colorHex = event.colorHex ?: draft.colorHex,
+                        error = null
                     )
                 }
             }
@@ -326,7 +310,7 @@ class TasksViewModel(
     }
 
     private fun handleSaveTaskDraft() {
-        val draft = localOverrides.value.taskEditor ?: return
+        val draft = _taskEditorState.value ?: return
         viewModelScope.launch {
             val result = if (draft.editingTaskId == null) {
                 taskRepository.createTask(
@@ -347,16 +331,17 @@ class TasksViewModel(
 
             when (result) {
                 is TaskMutationResult.Success -> {
-                    localOverrides.update { it.copy(taskEditor = null, tagEditor = null) }
+                    _taskEditorState.value = null
+                    _tagEditorState.value = null
                     nowEpochMsFlow.value = clockProvider.nowEpochMs()
                 }
                 is TaskMutationResult.ValidationFailed -> {
-                    localOverrides.update { state ->
-                        val current = state.taskEditor ?: return@update state
+                    _taskEditorState.update { current ->
+                        current ?: return@update null
                         if (result.error is TaskValidationError.PastDeadline) {
-                            state.copy(taskEditor = current.copy(deadlineError = result.error))
+                            current.copy(deadlineError = result.error)
                         } else {
-                            state.copy(taskEditor = current.copy(titleError = result.error))
+                            current.copy(titleError = result.error)
                         }
                     }
                 }
@@ -366,7 +351,7 @@ class TasksViewModel(
                     }
                 }
                 TaskMutationResult.NotFound -> {
-                    localOverrides.update { it.copy(taskEditor = null) }
+                    _taskEditorState.value = null
                 }
             }
         }
@@ -387,12 +372,9 @@ class TasksViewModel(
                     }
                 }
                 else -> {
-                    localOverrides.update { state ->
-                        val closeEditor = state.taskEditor?.editingTaskId == target.taskId
-                        state.copy(
-                            pendingDeleteTask = null,
-                            taskEditor = if (closeEditor) null else state.taskEditor
-                        )
+                    localOverrides.update { it.copy(pendingDeleteTask = null) }
+                    if (_taskEditorState.value?.editingTaskId == target.taskId) {
+                        _taskEditorState.value = null
                     }
                 }
             }
@@ -400,7 +382,7 @@ class TasksViewModel(
     }
 
     private fun handleSaveTagDraft() {
-        val draft = localOverrides.value.tagEditor ?: return
+        val draft = _tagEditorState.value ?: return
         viewModelScope.launch {
             val result = if (draft.editingTagId == null) {
                 taskRepository.createTag(draft.name, draft.colorHex)
@@ -410,26 +392,20 @@ class TasksViewModel(
 
             when (result) {
                 is TagMutationResult.Success -> {
-                    localOverrides.update { state ->
-                        val updatedTaskEditor = if (draft.editingTagId == null && state.taskEditor != null) {
-                            state.taskEditor.copy(selectedTagId = result.tagId)
-                        } else {
-                            state.taskEditor
+                    _tagEditorState.value = null
+                    if (draft.editingTagId == null) {
+                        _taskEditorState.update { current ->
+                            current?.copy(selectedTagId = result.tagId)
                         }
-                        state.copy(
-                            tagEditor = null,
-                            taskEditor = updatedTaskEditor
-                        )
                     }
                 }
                 is TagMutationResult.ValidationFailed -> {
-                    localOverrides.update { state ->
-                        val current = state.tagEditor ?: return@update state
-                        state.copy(tagEditor = current.copy(error = result.error))
+                    _tagEditorState.update { current ->
+                        current?.copy(error = result.error)
                     }
                 }
                 TagMutationResult.NotFound -> {
-                    localOverrides.update { it.copy(tagEditor = null) }
+                    _tagEditorState.value = null
                 }
             }
         }
@@ -441,16 +417,16 @@ class TasksViewModel(
             taskRepository.deleteTag(target.tagId)
             localOverrides.update { state ->
                 val resetFilter = if (state.selectedTagId == target.tagId) null else state.selectedTagId
-                val updatedTaskEditor = state.taskEditor?.let { draft ->
-                    if (draft.selectedTagId == target.tagId) draft.copy(selectedTagId = null) else draft
-                }
-                val closeTagEditor = state.tagEditor?.editingTagId == target.tagId
                 state.copy(
                     pendingDeleteTag = null,
-                    selectedTagId = resetFilter,
-                    taskEditor = updatedTaskEditor,
-                    tagEditor = if (closeTagEditor) null else state.tagEditor
+                    selectedTagId = resetFilter
                 )
+            }
+            _taskEditorState.update { draft ->
+                if (draft?.selectedTagId == target.tagId) draft.copy(selectedTagId = null) else draft
+            }
+            if (_tagEditorState.value?.editingTagId == target.tagId) {
+                _tagEditorState.value = null
             }
         }
     }

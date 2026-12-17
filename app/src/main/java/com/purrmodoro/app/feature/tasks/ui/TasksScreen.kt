@@ -1,6 +1,6 @@
 package com.purrmodoro.app.feature.tasks.ui
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -46,21 +47,30 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
-import com.purrmodoro.app.core.ui.components.PurrCard
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
+import com.purrmodoro.app.core.ui.components.retroLedgeSurface
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.Tag
 import com.purrmodoro.app.domain.model.TaskBonusIneligibilityReason
 import com.purrmodoro.app.domain.model.TaskFilter
 import com.purrmodoro.app.domain.tasks.LocalDateResolver
+import com.purrmodoro.app.feature.tasks.viewmodel.TagEditorDraft
+import com.purrmodoro.app.feature.tasks.viewmodel.TaskCardUiModel
+import com.purrmodoro.app.feature.tasks.viewmodel.TaskEditorDraft
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksSnackbarMessage
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEvent
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+private val TASK_STATUS_FILTERS = listOf(TaskFilter.ALL, TaskFilter.ACTIVE, TaskFilter.COMPLETED)
+private val TASK_STATUS_TAB_LABELS = listOf("ALL", "ACTIVE", "DONE")
 
 @Composable
 fun TasksScreen(
@@ -68,7 +78,9 @@ fun TasksScreen(
     localDateResolver: LocalDateResolver,
     onEvent: (TasksUiEvent) -> Unit,
     onOpenActiveFocus: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    taskEditorState: StateFlow<TaskEditorDraft?> = remember { MutableStateFlow(null) },
+    tagEditorState: StateFlow<TagEditorDraft?> = remember { MutableStateFlow(null) }
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
@@ -140,11 +152,10 @@ fun TasksScreen(
             )
 
             // Status filter chips: All / Active / Done
-            val filters = listOf(TaskFilter.ALL, TaskFilter.ACTIVE, TaskFilter.COMPLETED)
             PurrSegmentedTabs(
-                tabs = listOf("ALL", "ACTIVE", "DONE"),
-                selectedIndex = filters.indexOf(uiState.selectedStatusFilter).coerceAtLeast(0),
-                onSelect = { idx -> onEvent(TasksUiEvent.SelectStatusFilter(filters[idx])) }
+                tabs = TASK_STATUS_TAB_LABELS,
+                selectedIndex = TASK_STATUS_FILTERS.indexOf(uiState.selectedStatusFilter).coerceAtLeast(0),
+                onSelect = { idx -> onEvent(TasksUiEvent.SelectStatusFilter(TASK_STATUS_FILTERS[idx])) }
             )
 
             // Horizontally scrollable single-select Tag filter row (omitted when zero tags exist)
@@ -217,10 +228,10 @@ fun TasksScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .retroLedgeSurface(
+                        shape = PurrmodoroTheme.shapes.medium,
                         containerColor = if (isBonus) colors.rarityLegendaryBg else colors.surface,
                         borderColor = colors.inkBorder,
                         ledgeColor = colors.surfaceLedge,
-                        cornerRadius = 12.dp,
                         borderWidth = 2.dp,
                         ledgeHeight = 3.dp
                     )
@@ -249,27 +260,15 @@ fun TasksScreen(
         }
     }
 
-    // Add / Edit Task Modal
-    uiState.taskEditor?.let { draft ->
-        val editingTask = draft.editingTaskId?.let { id ->
-            uiState.tasks.firstOrNull { it.task.taskId == id }?.task
-        }
-        AddEditTaskModal(
-            draft = draft,
-            tags = uiState.tags,
-            editingTask = editingTask,
-            localDateResolver = localDateResolver,
-            onEvent = onEvent
-        )
-    }
-
-    // Inline Add / Edit Tag Dialog
-    uiState.tagEditor?.let { draft ->
-        AddEditTagDialog(
-            draft = draft,
-            onEvent = onEvent
-        )
-    }
+    // Isolated modal host so keystrokes in AddEditTaskModal / AddEditTagDialog never recompose TasksScreen
+    TasksEditorModalHost(
+        taskEditorState = taskEditorState,
+        tagEditorState = tagEditorState,
+        tasks = uiState.tasks,
+        tags = uiState.tags,
+        localDateResolver = localDateResolver,
+        onEvent = onEvent
+    )
 
     // History-safe Delete Task Confirmation
     uiState.pendingDeleteTask?.let { task ->
@@ -291,6 +290,40 @@ fun TasksScreen(
 }
 
 @Composable
+private fun TasksEditorModalHost(
+    taskEditorState: StateFlow<TaskEditorDraft?>,
+    tagEditorState: StateFlow<TagEditorDraft?>,
+    tasks: List<TaskCardUiModel>,
+    tags: List<Tag>,
+    localDateResolver: LocalDateResolver,
+    onEvent: (TasksUiEvent) -> Unit
+) {
+    val taskDraft by taskEditorState.collectAsStateWithLifecycle()
+    taskDraft?.let { draft ->
+        val editingTask = remember(draft.editingTaskId, tasks) {
+            draft.editingTaskId?.let { id ->
+                tasks.firstOrNull { it.task.taskId == id }?.task
+            }
+        }
+        AddEditTaskModal(
+            draft = draft,
+            tags = tags,
+            editingTask = editingTask,
+            localDateResolver = localDateResolver,
+            onEvent = onEvent
+        )
+    }
+
+    val tagDraft by tagEditorState.collectAsStateWithLifecycle()
+    tagDraft?.let { draft ->
+        AddEditTagDialog(
+            draft = draft,
+            onEvent = onEvent
+        )
+    }
+}
+
+@Composable
 private fun DailyTaskBonusBanner(
     claimedCount: Int,
     dailyCap: Int
@@ -303,10 +336,10 @@ private fun DailyTaskBonusBanner(
         modifier = Modifier
             .fillMaxWidth()
             .retroLedgeSurface(
+                shape = PurrmodoroTheme.shapes.medium,
                 containerColor = if (isCapReached) colors.surfaceSubtle else colors.rarityLegendaryBg,
                 borderColor = colors.border,
                 ledgeColor = colors.border,
-                cornerRadius = 12.dp,
                 borderWidth = 1.5.dp,
                 ledgeHeight = 2.dp
             )
@@ -370,16 +403,18 @@ private fun TagFilterChip(
 ) {
     val colors = PurrmodoroTheme.colors
     val shape = PurrmodoroTheme.shapes.pill
-    val parsedColor = customHex?.let(TagColorUtils::parseTagHexColor)
+    val parsedColor = remember(customHex) { customHex?.let(TagColorUtils::parseTagHexColor) }
     val bgColor = when {
         selected && parsedColor != null -> parsedColor
         selected -> colors.primary
         else -> colors.surface
     }
-    val fgColor = when {
-        selected && parsedColor != null -> TagColorUtils.contrastingTagTextColor(parsedColor)
-        selected -> colors.onPrimary
-        else -> colors.textPrimary
+    val fgColor = remember(selected, parsedColor, colors.onPrimary, colors.textPrimary) {
+        when {
+            selected && parsedColor != null -> TagColorUtils.contrastingTagTextColor(parsedColor)
+            selected -> colors.onPrimary
+            else -> colors.textPrimary
+        }
     }
 
     Row(
@@ -427,8 +462,11 @@ private fun TasksAddFab(
     val ledgeHeight = 4.dp
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed) (ledgeHeight - 1.dp) else 0.dp,
+    val targetPressPx = with(LocalDensity.current) {
+        if (isPressed) (ledgeHeight - 1.dp).toPx() else 0f
+    }
+    val pressOffsetPxState = animateFloatAsState(
+        targetValue = targetPressPx,
         animationSpec = tween(durationMillis = 60),
         label = "TasksAddFabPressOffset"
     )
@@ -442,31 +480,25 @@ private fun TasksAddFab(
                 role = Role.Button,
                 onClick = onClick
             )
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(top = ledgeHeight)
-                .clip(shape)
-                .background(colors.surfaceLedge)
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(bottom = ledgeHeight)
-                .offset(y = pressOffset)
-                .clip(shape)
-                .background(colors.primary)
-                .border(width = 2.dp, color = colors.inkBorder, shape = shape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "+",
-                style = PurrmodoroTheme.typography.headlineScreen,
-                color = colors.onPrimary,
-                maxLines = 1
+            .retroLedgeSurface(
+                shape = shape,
+                containerColor = colors.primary,
+                borderColor = colors.inkBorder,
+                ledgeColor = colors.surfaceLedge,
+                borderWidth = 2.dp,
+                ledgeHeight = ledgeHeight,
+                pressOffsetPx = { pressOffsetPxState.value }
             )
-        }
+            .padding(bottom = ledgeHeight),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "+",
+            style = PurrmodoroTheme.typography.headlineScreen,
+            color = colors.onPrimary,
+            maxLines = 1,
+            modifier = Modifier.graphicsLayer { translationY = pressOffsetPxState.value }
+        )
     }
 }
 
