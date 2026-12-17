@@ -10,7 +10,7 @@
 
 - **Architecture**: Single-module MVVM + UDF (`StateFlow<StatsUiState>`, `collectAsStateWithLifecycle()`), Manual DI via `AppContainer`.
 - **Date & Time**: Add `org.jetbrains.kotlinx:kotlinx-datetime:0.6.2` to `gradle/libs.versions.toml` and `app/build.gradle.kts` (`#16`).
-- **KMP / iOS-Ready**: `StatsRepository`, `StatsModels`, `StatsCalculator`, and `StatsViewModel` MUST NOT import `android.*`, `java.time.*`, or `java.util.Date`. Use `kotlinx-datetime` (`LocalDate`, `Instant`, `TimeZone`, `DateTimeUnit.DAY`), `ClockProvider.nowEpochMs(): Long`, and epoch millis `Long`.
+- **KMP / iOS-Ready**: `StatsRepository`, `FocusSessionRecord`, `StatsModels`, `StatsCalculator`, and `StatsViewModel` MUST NOT import `android.*`, `java.time.*`, or `java.util.Date`. Use `kotlinx-datetime` (`LocalDate`, `Instant`, `TimeZone`, `DateTimeUnit.DAY`), `ClockProvider.nowEpochMs(): Long`, and epoch millis `Long`.
 - **Persistence**: Read-only access to existing Room DAOs (`FocusSessionDao.observeCompletedFocusSessions()`, `TaskDao.observeAll()`) via `RoomStatsRepository` — zero Room schema or migration changes required.
 - **Charts & Theme**: Pure Compose `Canvas` (`FocusAreaLineChart.kt`) with `PurrmodoroTheme` tokens and `core/ui/components/` (`PurrCard`, `PurrButton`); no third-party Android View chart libraries.
 
@@ -41,8 +41,10 @@ app/
     │   │   │   └── AppContainer.kt               # Register statsRepository & statsCalculator (#16)
     │   │   └── navigation/
     │   │       └── NavGraph.kt                   # Wire StatsScreen + onStartFocus CTA (#17)
-    │   ├── MainActivity.kt                       # Pass StatsViewModel into PurrmodoroNavShell (#17)
+    │   ├── MainActivity.kt                       # Instantiate StatsViewModel via StatsViewModel.factory(...) (#17)
     │   ├── domain/
+    │   │   ├── model/
+    │   │   │   └── FocusSessionRecord.kt         # Shared pure-Kotlin session projection (#16)
     │   │   └── repository/
     │   │       └── StatsRepository.kt            # Repository interface (#16)
     │   ├── data/
@@ -51,7 +53,7 @@ app/
     │   └── feature/
     │       └── stats/
     │           ├── domain/
-    │           │   ├── StatsModels.kt            # Pure Kotlin models & enums (#16)
+    │           │   ├── StatsModels.kt            # Feature models: StatsRange, StatsSummary, DailyFocusBucket, ChartData, RecentSessionItem (#16)
     │           │   └── StatsCalculator.kt        # Streak, KPIs, 7d/30d buckets, Recent Sessions (#16)
     │           ├── viewmodel/
     │           │   ├── StatsUiState.kt           # Immutable UI state + StatsEvent (#17)

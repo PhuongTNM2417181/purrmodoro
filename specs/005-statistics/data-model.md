@@ -15,12 +15,12 @@
 
 ---
 
-## 2. Pure-Kotlin Domain Models (`feature/stats/domain/StatsModels.kt`)
+## 2. Pure-Kotlin Domain Models
 
-All models live in `feature/stats/domain/` with **zero** `android.*`, `java.time.*`, or `java.util.Date` imports:
+All models below contain **zero** `android.*`, `java.time.*`, or `java.util.Date` imports:
 
-### `FocusSessionRecord`
-Platform-agnostic domain projection mapped from `FocusSessionEntity` inside `RoomStatsRepository`:
+### Shared Domain Model (`domain/model/FocusSessionRecord.kt`)
+Platform-agnostic domain projection mapped from `FocusSessionEntity` inside `RoomStatsRepository` (placed under `domain/model/` so `domain/repository/StatsRepository.kt` never depends on `feature/`):
 - `sessionId: Long`
 - `taskId: Long?`
 - `mode: String` (`"FOCUS"` | `"BREAK"`)
@@ -30,6 +30,8 @@ Platform-agnostic domain projection mapped from `FocusSessionEntity` inside `Roo
 - `endTimeEpochMs: Long`
 - `localDate: String` (`YYYY-MM-DD`)
 - `fishCoinsEarned: Int` (`>= 0`)
+
+### Feature Domain Models (`feature/stats/domain/StatsModels.kt`)
 
 ### `StatsRange`
 ```kotlin

@@ -9,7 +9,7 @@
 ```kotlin
 package com.purrmodoro.app.domain.repository
 
-import com.purrmodoro.app.feature.stats.domain.FocusSessionRecord
+import com.purrmodoro.app.domain.model.FocusSessionRecord
 import kotlinx.coroutines.flow.Flow
 
 interface StatsRepository {
@@ -95,7 +95,7 @@ data class StatsUiState(
         yAxisMidMinutes = 30,
         xAxisTicks = emptyList()
     ),
-    val selectedPointIndex: Int = 6,
+    val selectedPointIndex: Int = 0,
     val tooltipText: String = "",
     val recentSessions: List<RecentSessionItem> = emptyList(),
     val isEmptyDayOne: Boolean = true
@@ -108,9 +108,10 @@ sealed interface StatsEvent {
 }
 ```
 
-- **Range Switch Reset Rule**: Handling `OnSelectRange(range)` updates `selectedRange`, rebuilds `chartData`, and resets `selectedPointIndex` to `chartData.buckets.lastIndex.coerceAtLeast(0)` (`today`).
-- **Day 1 Empty State**: `isEmptyDayOne = summary.completedSessionsCount == 0`.
+- **Range Switch Reset & Empty Guard**: `StatsUiState` starts with `selectedPointIndex = 0`; once `chartData.buckets` is populated, `StatsViewModel` clamps or defaults `selectedPointIndex` to `chartData.buckets.lastIndex.coerceAtLeast(0)` (`today`). Handling `OnSelectRange(range)` updates `selectedRange`, rebuilds `chartData`, and resets `selectedPointIndex` to `chartData.buckets.lastIndex.coerceAtLeast(0)` (`today`).
+- **Day 1 Empty State**: `isEmptyDayOne = summary.completedSessionsCount == 0`. While `isEmptyDayOne == true`, the chart header hides the tooltip pill and `StatsScreen` displays the Day 1 Empty State `PurrCard`.
 - **Midnight / Resume Refresh**: `StatsScreen` dispatches `StatsEvent.OnRefreshDate` on `ON_RESUME` (via `LifecycleEventEffect(Lifecycle.Event.ON_RESUME)`) so `StatsViewModel` refreshes `todayLocalDate` from `ClockProvider.nowEpochMs()` and recomputes `Streak`, `7d`/`30d` buckets, and relative timestamps cleanly across local midnight.
+- **Manual DI Factory (`ViewModelProvider.Factory`)**: `StatsViewModel` exposes a companion `factory(statsRepository: StatsRepository, statsCalculator: StatsCalculator): ViewModelProvider.Factory` (no Hilt/Dagger) instantiated in `MainActivity.kt` via `viewModel(factory = StatsViewModel.factory(appContainer.statsRepository, appContainer.statsCalculator))`.
 
 ---
 
@@ -118,6 +119,7 @@ sealed interface StatsEvent {
 
 ### `FocusAreaLineChart` (`feature/stats/ui/FocusAreaLineChart.kt`)
 - Stateless composable taking `chartData: ChartData`, `selectedPointIndex: Int`, `onSelectPoint: (Int) -> Unit`, `modifier: Modifier = Modifier`.
+- Safety guard: if `chartData.buckets.isEmpty()`, skip point-dot drawing and gesture snapping cleanly; resolve the active point safely via `chartData.buckets.getOrNull(selectedPointIndex)` (never unchecked `buckets[selectedPointIndex]`).
 - Pure Compose `Canvas` (no Android View chart libraries) using `PurrmodoroTheme.colors`:
   - Horizontal dashed `Border` gridlines at `0m`, `yAxisMidMinutes`, and `yAxisMaxMinutes`.
   - Continuous `2.5.dp` `Primary` stroke (`StrokeCap.Round`, `StrokeJoin.Round`) + vertical gradient `Primary` fill (`0.28f` → `0.04f` alpha).

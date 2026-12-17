@@ -99,7 +99,7 @@ Positioned above the `Week (7d)` / `Month (30d)` period switcher, representing t
      - Coin reward: `"+${fishCoinsEarned}"` styled with `AccentCoin`.
 2. **Day 1 Empty State (`completedSessionsCount == 0`)**:
    - KPI cards display `"0 days"`, `"0m"`, and `"0 sessions"`.
-   - `FocusAreaLineChart` renders a flat `0m` baseline along the X-axis with `0m / 30m / 60m` dashed gridlines.
+   - `FocusAreaLineChart` renders a flat `0m` baseline along the X-axis with `0m / 30m / 60m` dashed gridlines, and the chart header tooltip pill is hidden while `isEmptyDayOne == true` (once `>= 1` completed `FOCUS` session exists, the tooltip pill renders for the selected day).
    - Below the chart, an Empty State `PurrCard` displays `"Complete your first Focus session to see your progress!"` and a `"Start Focus"` `PurrButton` navigating to `FocusSession`.
 
 ---
@@ -117,7 +117,7 @@ A user's completed `FOCUS` sessions are aggregated accurately into a local-date 
 **Acceptance Scenarios**:
 
 1. **Given** a mix of `FOCUS (COMPLETED)`, `FOCUS (GIVEN_UP)`, `BREAK (COMPLETED)`, and `BREAK (SKIPPED)` rows in Room, **When** `StatsRepository` and `StatsCalculator` aggregate statistics, **Then** only `FOCUS (COMPLETED)` sessions contribute to `Streak`, `Total Focus`, `Completed`, chart buckets, and `Recent Sessions`.
-2. **Given** `todayLocalDate` (`kotlinx-datetime`) has `2` completed `FOCUS` sessions (`25m` and `50m`) and the previous `2` consecutive days each have `>= 1` completed `FOCUS` session, **When** `StatsCalculator` computes KPIs, **Then** `Streak = 3`, `Total Focus = "1h 15m"` (`75m`), and `Completed = 3`.
+2. **Given** `todayLocalDate` (`kotlinx-datetime`) has `2` completed `FOCUS` sessions (`25m` and `25m`) and each of the previous `2` consecutive days has `1` completed `FOCUS` session (`25m` each), **When** `StatsCalculator` computes KPIs, **Then** `Streak = 3`, `Total Focus = "1h 40m"` (`100m`), and `Completed = 4`.
 3. **Given** `todayLocalDate` currently has `0` completed `FOCUS` sessions, **When** `yesterday` and the day before each had `>= 1` completed `FOCUS` session, **Then** `Streak` equals `2` (mid-day grace until `23:59:59` local time); if `yesterday` also has `0` sessions, `Streak = 0`.
 4. **Given** a `Week (7d)` or `Month (30d)` range is selected, **When** `StatsCalculator` builds chart data, **Then** it emits `7` (or `30`) contiguous `DailyFocusBucket` entries ending on `todayLocalDate` with zero-filled gaps (`0m`, `0` sessions) and a clean integer `yAxisMaxMinutes` (`>= 60`).
 5. **Given** `25` completed `FOCUS` sessions exist including `1` whose linked `Task` was deleted (`task_id = NULL`), **When** `StatsCalculator` builds `Recent Sessions`, **Then** it returns the `20` newest sessions ordered by `start_time DESC`, displaying `"Free Focus"` for `task_id = NULL` while preserving all `25` sessions in KPI totals.
