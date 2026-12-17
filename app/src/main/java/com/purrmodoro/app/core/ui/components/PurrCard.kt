@@ -1,15 +1,21 @@
 package com.purrmodoro.app.core.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,30 +31,46 @@ fun PurrCard(
     containerColor: Color = PurrmodoroTheme.colors.surface,
     shape: Shape = PurrmodoroTheme.shapes.medium,
     contentPadding: PaddingValues = PaddingValues(PurrmodoroTheme.spacing.lg),
+    ledgeHeight: Dp = 3.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = PurrmodoroTheme.colors
     val borderColor = when {
         active -> colors.primary
-        emphasized -> colors.textPrimary
+        emphasized -> colors.inkBorder
         else -> colors.border
     }
-    val borderWidth: Dp = if (emphasized || active) 1.5.dp else 1.dp
+    val ledgeColor = when {
+        active -> colors.primary
+        emphasized -> colors.surfaceLedge
+        else -> colors.border
+    }
+    val borderWidth: Dp = if (emphasized || active) 2.dp else 1.5.dp
 
-    Card(
-        modifier = modifier,
-        shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = colors.textPrimary
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(borderWidth, borderColor)
-    ) {
+    Box(modifier = modifier.height(IntrinsicSize.Min)) {
+        if (ledgeHeight > 0.dp) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = ledgeHeight)
+                    .clip(shape)
+                    .background(ledgeColor)
+            )
+        }
+
         Column(
-            modifier = Modifier.padding(contentPadding),
-            content = content
-        )
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = ledgeHeight)
+                .clip(shape)
+                .background(containerColor)
+                .border(width = borderWidth, color = borderColor, shape = shape)
+                .padding(contentPadding)
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.textPrimary) {
+                content()
+            }
+        }
     }
 }
 
@@ -56,13 +78,19 @@ fun PurrCard(
 @Composable
 private fun PurrCardLightPreview() {
     PurrmodoroTheme(darkTheme = false) {
-        PurrCard(modifier = Modifier.padding(16.dp)) {
-            Text(text = "Study Algorithms", style = PurrmodoroTheme.typography.titleCard)
-            Text(
-                text = "25m focus session",
-                style = PurrmodoroTheme.typography.bodyRegular,
-                color = PurrmodoroTheme.colors.textSecondary
-            )
+        Column(
+            modifier = Modifier
+                .background(PurrmodoroTheme.colors.background)
+                .padding(16.dp)
+        ) {
+            PurrCard(emphasized = true) {
+                Text(text = "Design UI Components", style = PurrmodoroTheme.typography.titleCard)
+                Text(
+                    text = "0/25m to unlock +20c",
+                    style = PurrmodoroTheme.typography.bodyRegular,
+                    color = PurrmodoroTheme.colors.textSecondary
+                )
+            }
         }
     }
 }
@@ -71,13 +99,19 @@ private fun PurrCardLightPreview() {
 @Composable
 private fun PurrCardDarkPreview() {
     PurrmodoroTheme(darkTheme = true) {
-        PurrCard(emphasized = true, modifier = Modifier.padding(16.dp)) {
-            Text(text = "Espresso Night Mode", style = PurrmodoroTheme.typography.titleCard)
-            Text(
-                text = "Emphasized border card",
-                style = PurrmodoroTheme.typography.bodyRegular,
-                color = PurrmodoroTheme.colors.textSecondary
-            )
+        Column(
+            modifier = Modifier
+                .background(PurrmodoroTheme.colors.background)
+                .padding(16.dp)
+        ) {
+            PurrCard(emphasized = true) {
+                Text(text = "Espresso Night Mode", style = PurrmodoroTheme.typography.titleCard)
+                Text(
+                    text = "Rounded 2D bottom-ledge card",
+                    style = PurrmodoroTheme.typography.bodyRegular,
+                    color = PurrmodoroTheme.colors.textSecondary
+                )
+            }
         }
     }
 }

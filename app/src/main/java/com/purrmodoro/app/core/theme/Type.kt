@@ -28,7 +28,8 @@ data class PurrmodoroTypography(
     val headlineScreen: TextStyle,
     val titleCard: TextStyle,
     val bodyRegular: TextStyle,
-    val labelBadge: TextStyle
+    val labelBadge: TextStyle,
+    val buttonLabel: TextStyle
 )
 
 val DefaultPurrmodoroTypography = PurrmodoroTypography(
@@ -62,6 +63,12 @@ val DefaultPurrmodoroTypography = PurrmodoroTypography(
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 15.sp
+    ),
+    buttonLabel = TextStyle(
+        fontFamily = SilkscreenFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp
     )
 )
 
@@ -72,6 +79,7 @@ internal fun PurrmodoroTypography.toMaterialTypography(): Typography = Typograph
     titleMedium = titleCard,
     bodyLarge = bodyRegular,
     bodyMedium = bodyRegular,
+    labelLarge = buttonLabel,
     labelMedium = labelBadge,
     labelSmall = labelBadge
 )
