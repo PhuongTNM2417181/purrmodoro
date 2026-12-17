@@ -1,10 +1,33 @@
 package com.purrmodoro.app.core.ui
 
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import com.purrmodoro.app.R
 import com.purrmodoro.app.domain.model.SpriteKey
+import java.util.concurrent.ConcurrentHashMap
 
 object SpriteMapper {
+
+    private val bitmapCache = ConcurrentHashMap<Int, ImageBitmap>()
+
+    @Composable
+    fun rememberCachedImageBitmap(@DrawableRes resId: Int): ImageBitmap {
+        val resources = LocalContext.current.resources
+        return remember(resId, resources) {
+            loadCached(resources, resId)
+        }
+    }
+
+    private fun loadCached(resources: Resources, @DrawableRes resId: Int): ImageBitmap {
+        return bitmapCache.getOrPut(resId) {
+            ImageBitmap.imageResource(resources, resId)
+        }
+    }
 
     @DrawableRes
     fun drawableRes(key: SpriteKey): Int = when (key) {

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,13 +50,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +76,7 @@ import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.RetroHudPill
 import com.purrmodoro.app.core.ui.components.RetroMenuButton
+import com.purrmodoro.app.core.ui.components.retroLedgeSurface
 import com.purrmodoro.app.domain.model.CafeSlot
 import com.purrmodoro.app.domain.model.CafeSlotStatus
 import com.purrmodoro.app.domain.model.CatCatalog
@@ -98,6 +96,7 @@ import kotlin.math.roundToInt
 
 private const val CAFE_FEEDBACK_AUTO_DISMISS_MS = 2_500L
 private const val CAT_BASE_SPRITE_PIXELS = 32f
+private val EMPTY_SLOT_DASH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
 
 @Composable
 fun CafeScreen(
@@ -271,7 +270,9 @@ private fun CafePannableRoom(
     onTapEmptySlot: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cafeBgBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(SpriteKey.BG_CAFE))
+    val cafeBgBitmap = SpriteMapper.rememberCachedImageBitmap(
+        SpriteMapper.drawableRes(SpriteKey.BG_CAFE)
+    )
     val density = LocalDensity.current
     val scrollState = rememberScrollState()
     var hasCenteredInitially by rememberSaveable { mutableStateOf(false) }
@@ -438,57 +439,49 @@ private fun OccupiedCafeSlotNode(
         val tagShape = shapes.small
         val tagBorder = if (isSick) colors.errorSick else colors.inkBorder
         val tagLedge = if (isSick) colors.errorSick else colors.surfaceLedge
-        Box(
+        Column(
             modifier = Modifier
                 .offset(y = (-22).dp)
                 .width(88.dp)
-                .height(IntrinsicSize.Min)
-        ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(top = 2.dp)
-                    .clip(tagShape)
-                    .background(tagLedge)
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 2.dp)
-                    .clip(tagShape)
-                    .background(colors.surface.copy(alpha = 0.92f))
-                    .border(1.5.dp, tagBorder, tagShape)
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = cat.species.name,
-                        style = typography.bodyRegular.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (isSick) {
-                        Text(
-                            text = "SICK",
-                            style = typography.labelBadge.copy(fontSize = 9.sp, lineHeight = 12.sp),
-                            color = colors.errorSick,
-                            maxLines = 1
-                        )
-                    }
-                }
-                CatHpBar(
-                    healthPoint = cat.healthPoint,
-                    maxHealthPoint = EconomyConfig.MAX_CAT_HP,
-                    barHeight = 6.dp,
-                    modifier = Modifier.fillMaxWidth()
+                .retroLedgeSurface(
+                    shape = tagShape,
+                    containerColor = colors.surface.copy(alpha = 0.92f),
+                    borderColor = tagBorder,
+                    ledgeColor = tagLedge,
+                    borderWidth = 1.5.dp,
+                    ledgeHeight = 2.dp
                 )
+                .padding(bottom = 2.dp)
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = cat.species.name,
+                    style = typography.bodyRegular.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (isSick) {
+                    Text(
+                        text = "SICK",
+                        style = typography.labelBadge.copy(fontSize = 9.sp, lineHeight = 12.sp),
+                        color = colors.errorSick,
+                        maxLines = 1
+                    )
+                }
             }
+            CatHpBar(
+                healthPoint = cat.healthPoint,
+                maxHealthPoint = EconomyConfig.MAX_CAT_HP,
+                barHeight = 6.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -524,7 +517,7 @@ private fun EmptyCafeSlotNode(
                 cornerRadius = CornerRadius(radiusPx, radiusPx),
                 style = Stroke(
                     width = strokePx,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+                    pathEffect = EMPTY_SLOT_DASH_EFFECT
                 )
             )
         }
@@ -566,7 +559,9 @@ private fun CafeTopLeftHud(
         targetValue = walletBalance,
         label = "CafeHudCoinBalanceAnimation"
     )
-    val coinBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(SpriteKey.ICON_COIN_FISH))
+    val coinBitmap = SpriteMapper.rememberCachedImageBitmap(
+        SpriteMapper.drawableRes(SpriteKey.ICON_COIN_FISH)
+    )
 
     val totalCats = ownedCats.size.coerceAtLeast(healthyCatCount + sickCatCount)
     val hpSummaryText = when {
