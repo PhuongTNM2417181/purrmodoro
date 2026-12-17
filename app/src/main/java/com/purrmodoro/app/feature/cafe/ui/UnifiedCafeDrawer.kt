@@ -1,12 +1,18 @@
 package com.purrmodoro.app.feature.cafe.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +56,7 @@ import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrCard
+import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
 import com.purrmodoro.app.core.ui.components.RarityBadge
 import com.purrmodoro.app.domain.model.CafeSlot
 import com.purrmodoro.app.domain.model.CafeSlotStatus
@@ -110,140 +117,133 @@ internal fun UnifiedCafeDrawerContent(
     val typography = PurrmodoroTheme.typography
     val shapes = PurrmodoroTheme.shapes
 
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Header row: title + live CoinBadge + accessible 48.dp close button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = when (uiState.activeDrawerTab) {
-                    CafeDrawerTab.CATDEX -> "CATDEX"
-                    CafeDrawerTab.SHOP -> "SHOP"
-                    CafeDrawerTab.BAG -> "BAG"
-                },
-                style = typography.headlineScreen,
-                color = colors.textPrimary
-            )
+    var lastFeedback by remember { mutableStateOf("") }
+    if (uiState.feedbackMessage != null) {
+        lastFeedback = uiState.feedbackMessage
+    }
 
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header row: title + live CoinBadge + accessible 48.dp close button
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CoinBadge(balance = uiState.walletBalance)
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(shapes.small)
-                        .clickable(role = Role.Button, onClick = onDismiss),
-                    contentAlignment = Alignment.Center
+                Text(
+                    text = "CAFE DRAWER",
+                    style = typography.headlineScreen,
+                    color = colors.textPrimary
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "×",
-                        style = typography.headlineScreen,
-                        color = colors.textPrimary
+                    CoinBadge(balance = uiState.walletBalance)
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(shapes.small)
+                            .clickable(role = Role.Button, onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "×",
+                            style = typography.headlineScreen,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+            }
+
+            // Segmented Catdex / Shop / Bag tabs (rounded 2D bottom-ledge)
+            PurrSegmentedTabs(
+                tabs = listOf("CATDEX", "SHOP", "BAG"),
+                selectedIndex = CafeDrawerTab.entries.indexOf(uiState.activeDrawerTab).coerceAtLeast(0),
+                onSelect = { index ->
+                    val tab = CafeDrawerTab.entries.getOrNull(index) ?: return@PurrSegmentedTabs
+                    onEvent(CafeUiEvent.OnSelectDrawerTab(tab))
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            HorizontalDivider(thickness = 1.dp, color = colors.border)
+
+            // Scrollable sub-tab body
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (uiState.activeDrawerTab) {
+                    CafeDrawerTab.CATDEX -> CatdexTabContent(
+                        uiState = uiState,
+                        onEvent = onEvent
+                    )
+
+                    CafeDrawerTab.SHOP -> ShopTabContent(
+                        walletBalance = uiState.walletBalance,
+                        storeInventory = uiState.storeInventory,
+                        onBuyItem = { storeItemId ->
+                            onEvent(CafeUiEvent.OnBuyStoreItem(storeItemId))
+                        }
+                    )
+
+                    CafeDrawerTab.BAG -> BagTabContent(
+                        storeInventory = uiState.storeInventory,
+                        onUseCatFood = { onEvent(CafeUiEvent.OnUseCatFoodFromBag) },
+                        onOpenShop = { onEvent(CafeUiEvent.OnSelectDrawerTab(CafeDrawerTab.SHOP)) }
                     )
                 }
             }
         }
 
-        // Segmented Catdex / Shop / Bag tabs
-        Surface(
-            shape = shapes.medium,
-            color = colors.surfaceSubtle,
-            border = BorderStroke(1.dp, colors.border),
-            shadowElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                CafeDrawerTab.entries.forEach { tab ->
-                    val isSelected = uiState.activeDrawerTab == tab
-                    Surface(
-                        onClick = { onEvent(CafeUiEvent.OnSelectDrawerTab(tab)) },
-                        shape = shapes.small,
-                        color = if (isSelected) colors.primary else colors.surfaceSubtle,
-                        shadowElevation = 0.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)
-                        ) {
-                            Text(
-                                text = when (tab) {
-                                    CafeDrawerTab.CATDEX -> "Catdex"
-                                    CafeDrawerTab.SHOP -> "Shop"
-                                    CafeDrawerTab.BAG -> "Bag"
-                                },
-                                style = typography.labelBadge,
-                                color = if (isSelected) colors.onPrimary else colors.textPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Inline feedback banner so purchase/placement/rejection cues stay visible inside the sheet
-        uiState.feedbackMessage?.let { feedback ->
-            Surface(
-                shape = shapes.small,
-                color = colors.surfaceSubtle,
-                border = BorderStroke(1.dp, colors.textPrimary),
-                shadowElevation = 0.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = feedback,
-                    style = typography.bodyRegular,
-                    color = colors.textPrimary,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
-        }
-
-        HorizontalDivider(thickness = 1.dp, color = colors.border)
-
-        // Scrollable sub-tab body
-        Column(
+        // Floating toast popup overlay (no layout shift on grid/list)
+        AnimatedVisibility(
+            visible = uiState.feedbackMessage != null,
+            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
+            exit = fadeOut(),
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            when (uiState.activeDrawerTab) {
-                CafeDrawerTab.CATDEX -> CatdexTabContent(
-                    uiState = uiState,
-                    onEvent = onEvent
+            val toastShape = shapes.pill
+            Box(modifier = Modifier.height(IntrinsicSize.Min)) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .padding(top = 3.dp)
+                        .clip(toastShape)
+                        .background(colors.surfaceLedge)
                 )
-
-                CafeDrawerTab.SHOP -> ShopTabContent(
-                    walletBalance = uiState.walletBalance,
-                    storeInventory = uiState.storeInventory,
-                    onBuyItem = { storeItemId ->
-                        onEvent(CafeUiEvent.OnBuyStoreItem(storeItemId))
-                    }
-                )
-
-                CafeDrawerTab.BAG -> BagTabContent(
-                    storeInventory = uiState.storeInventory,
-                    onUseCatFood = { onEvent(CafeUiEvent.OnUseCatFoodFromBag) },
-                    onOpenShop = { onEvent(CafeUiEvent.OnSelectDrawerTab(CafeDrawerTab.SHOP)) }
-                )
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 3.dp)
+                        .clip(toastShape)
+                        .background(colors.surface)
+                        .border(2.dp, colors.inkBorder, toastShape)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = lastFeedback,
+                        style = typography.bodyRegular,
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -310,7 +310,7 @@ private fun CatdexTabContent(
     // 3-column Catdex Grid (Mochi, Matcha, Yuzu)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         CatCatalog.species.forEach { species ->
             val ownedCat = ownedByCatId[species.catId]
@@ -391,7 +391,7 @@ private fun CatdexGridCell(
         active = isSelected && ownedCat != null,
         emphasized = isSelected && ownedCat == null,
         containerColor = if (ownedCat != null) colors.surface else colors.surfaceSubtle,
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
         modifier = modifier
             .defaultMinSize(minHeight = 148.dp)
             .clip(shapes.medium)
@@ -801,7 +801,11 @@ private fun BagTabContent(
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
 
-    storeInventory.forEach { item ->
+    val visibleItems = storeInventory.filter { item ->
+        item.type == StoreItemType.CAT_FOOD || item.ownedQuantity > 0
+    }
+
+    visibleItems.forEach { item ->
         val itemBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(item.type.toSpriteKey()))
 
         PurrCard(
@@ -884,11 +888,7 @@ private fun BagTabContent(
                 StoreItemType.NORMAL_BAIT,
                 StoreItemType.PREMIUM_BAIT -> {
                     Text(
-                        text = if (item.ownedQuantity > 0) {
-                            "Ready to equip on Focus Session screen."
-                        } else {
-                            "No stock — purchase in Shop before starting Focus."
-                        },
+                        text = "Ready to select on Focus Session screen.",
                         style = typography.bodyRegular,
                         color = colors.textSecondary
                     )

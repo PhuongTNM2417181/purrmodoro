@@ -2,11 +2,13 @@ package com.purrmodoro.app.feature.cafe.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,9 +70,12 @@ import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
 import com.purrmodoro.app.core.ui.components.CatHpBar
 import com.purrmodoro.app.core.ui.components.CatSprite
-import com.purrmodoro.app.core.ui.components.CoinBadge
+import com.purrmodoro.app.core.ui.components.FlameIcon
+import com.purrmodoro.app.core.ui.components.HeartIcon
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
+import com.purrmodoro.app.core.ui.components.RetroHudPill
+import com.purrmodoro.app.core.ui.components.RetroMenuButton
 import com.purrmodoro.app.domain.model.CafeSlot
 import com.purrmodoro.app.domain.model.CafeSlotStatus
 import com.purrmodoro.app.domain.model.CatCatalog
@@ -606,15 +611,13 @@ private fun CafeTopLeftHud(
     modifier: Modifier = Modifier
 ) {
     val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-    val shapes = PurrmodoroTheme.shapes
+    val animatedBalance by animateIntAsState(
+        targetValue = walletBalance,
+        label = "CafeHudCoinBalanceAnimation"
+    )
+    val coinBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(SpriteKey.ICON_COIN_FISH))
 
     val totalCats = ownedCats.size.coerceAtLeast(healthyCatCount + sickCatCount)
-    val aggregateHp = if (ownedCats.isNotEmpty()) {
-        ownedCats.sumOf { it.healthPoint } / ownedCats.size
-    } else {
-        EconomyConfig.MAX_CAT_HP
-    }
     val hpSummaryText = when {
         sickCatCount > 0 -> "$sickCatCount Sick!"
         totalCats > 0 -> "$healthyCatCount/$totalCats Healthy"
@@ -625,90 +628,40 @@ private fun CafeTopLeftHud(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Row 1: Streak Pill + CoinBadge
+        // Row 1: Streak + Fish Coin split 2D ledge HUD pills
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    onClick = onStreakClick,
-                    shape = shapes.pill,
-                    color = colors.surface.copy(alpha = 0.94f),
-                    border = BorderStroke(1.5.dp, colors.textPrimary),
-                    shadowElevation = 0.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(colors.accentCoin)
-                        )
-                        Text(
-                            text = "${streakDays}d",
-                            style = typography.labelBadge,
-                            color = colors.textPrimary,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
+            RetroHudPill(
+                valueText = "${streakDays}d",
+                accentColor = colors.hudStreak,
+                icon = { FlameIcon(size = 16.dp) },
+                onClick = onStreakClick
+            )
 
-            CoinBadge(
-                balance = walletBalance,
+            RetroHudPill(
+                valueText = animatedBalance.toString(),
+                accentColor = colors.accentCoin,
+                icon = {
+                    Image(
+                        bitmap = coinBitmap,
+                        contentDescription = "Fish Coins",
+                        filterQuality = FilterQuality.None,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
                 onClick = onCoinClick
             )
         }
 
-        // Row 2: Compact HP Status Pill
-        Box(
-            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Surface(
-                onClick = onHealthClick,
-                shape = shapes.pill,
-                color = colors.surface.copy(alpha = 0.94f),
-                border = BorderStroke(
-                    width = 1.5.dp,
-                    color = if (sickCatCount > 0) colors.errorSick else colors.textPrimary
-                ),
-                shadowElevation = 0.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "HP",
-                        style = typography.labelBadge,
-                        color = colors.textPrimary,
-                        maxLines = 1
-                    )
-                    CatHpBar(
-                        healthPoint = if (sickCatCount > 0 && healthyCatCount == 0) 0 else aggregateHp,
-                        maxHealthPoint = EconomyConfig.MAX_CAT_HP,
-                        barHeight = 6.dp,
-                        modifier = Modifier.width(36.dp)
-                    )
-                    Text(
-                        text = hpSummaryText,
-                        style = typography.labelBadge,
-                        color = if (sickCatCount > 0) colors.errorSick else colors.textPrimary,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
+        // Row 2: Compact HP Status split 2D ledge HUD pill
+        RetroHudPill(
+            valueText = hpSummaryText,
+            accentColor = if (sickCatCount > 0) colors.errorSick else colors.secondary,
+            icon = { HeartIcon(size = 16.dp) },
+            onClick = onHealthClick
+        )
     }
 }
 
@@ -718,42 +671,11 @@ private fun CafeTopRightMenuButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-    val shapes = PurrmodoroTheme.shapes
-
-    Box(
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            onClick = onClick,
-            shape = shapes.medium,
-            color = colors.surface.copy(alpha = 0.94f),
-            border = BorderStroke(1.5.dp, colors.textPrimary),
-            shadowElevation = 0.dp
-        ) {
-            Text(
-                text = "MENU",
-                style = typography.labelBadge,
-                color = colors.textPrimary,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-            )
-        }
-
-        if (hasSickCats) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 2.dp, y = 2.dp)
-                    .size(12.dp)
-                    .clip(CircleShape)
-                    .background(colors.errorSick)
-                    .border(1.5.dp, colors.surface, CircleShape)
-            )
-        }
-    }
+    RetroMenuButton(
+        onClick = onClick,
+        showAlertDot = hasSickCats,
+        modifier = modifier
+    )
 }
 
 @Composable
