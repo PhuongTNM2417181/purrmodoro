@@ -16,9 +16,19 @@
 `002-pomodoro-timer` defines the **Focus & Break Timer** vertical slice for Purrmodoro:
 1. **Timer State Machine (`IDLE` / `RUNNING` / `PAUSED`)**: Single active/paused session invariant, `FOCUS` (`25–300m`) and `BREAK` (`5–60m`) modes, and epoch-based remaining time calculation via `ClockProvider`.
 2. **Background Execution & Process-Death Recovery**: `BackgroundTimerDriver` + Android `TimerForegroundService` (`specialUse`) with live countdown notification and `UserPrefsDataStore` persistence (`endEpochMs`, `timerStatus`, `sessionMode`, `pausedRemainingMs`, etc.).
-3. **Companion Cat & Bait Mechanics**: Selecting any unlocked cat from `OwnedCat` (including `SICK` soft-lock fallback rule), consuming `NORMAL_BAIT` / `PREMIUM_BAIT` on Focus start, `15s` Grace Period (`CANCEL` with bait refund and `0` HP penalty), and post-Grace `Give Up` (`-20 HP`, `HP = 0 -> SICK`).
+3. **Companion Cat & Bait Mechanics**: Selecting a `HEALTHY` unlocked cat from `OwnedCat` (or activating **Solo Recovery Focus Mode** when all cats are `SICK`), consuming `NORMAL_BAIT` / `PREMIUM_BAIT` on Focus start, `15s` Grace Period (`CANCEL` with bait refund and `0` HP penalty), and post-Grace `Give Up` (`-20 HP`, `HP = 0 -> SICK`).
 4. **Session Completion & Active Timer Return Path**: Persisting `FocusSession` to Room, updating `Task.total_focused_minutes`, invoking `CoinRewardCalculator` + `GachaEngine`, displaying the Session Complete + Gacha Modal, and wiring the live timer status pill (`Cafe`) and Mini Timer Bar (`Tasks` / `Stats`) in `NavGraph.kt`.
 5. **P1 Polish (`#19`)**: Hold-to-Give-Up (`~1.2–1.5s` progress bar) after Grace Period and `BuildConfig.DEBUG`-only Fast-forward Timer helper.
+
+---
+
+## Clarifications
+
+### Session 2026-12-17
+- Q: How should the 15-second Grace Period be measured if the user pauses a Focus session within the first 15 seconds? → A: Active elapsed time (`plannedDurationMs - remainingMs <= 15_000L`); time spent `PAUSED` does not count against the 15s Grace Period.
+- Q: If a `FOCUS` session's `endEpochMs` passes while the app is in the background or killed, what should happen when the user reopens the app? → A: Show a "Session Finished" banner and wait for the user to tap "Claim Rewards" before saving `FocusSession(COMPLETED)`, awarding Fish Coins, rolling Gacha, and showing `SessionCompleteModal`.
+- Q: How should Focus work when all owned cats are `SICK` (`0 HP`)? → A: Activate **Solo Recovery Focus Mode** (no companion attached, reminder/shortcut to Bag or Shop if user has `Cat Food` or `>= 30` coins; user can still `START FOCUS` to earn `1 Fish Coin / min`, with Bait locked to `None` and Gacha disabled `0%` until at least 1 cat is cured to `HEALTHY`).
+- Q: If a timer session is already `RUNNING` or `PAUSED` and the user taps `Focus` on a different task from the `Tasks` tab, what should happen? → A: Keep the active session unchanged (navigate to `FocusSession` with its original `linkedTaskId` and show a brief snackbar/notice that a session is already in progress).
 
 ---
 
@@ -47,7 +57,7 @@ A user opens `FocusSession` (from `Cafe` or from a `Task` via `Focus`), optional
 **Acceptance Scenarios**:
 1. **Given** the user navigates to `FocusSession(taskId)` from a `Task`, **When** the screen opens, **Then** the Active Task Banner slides down displaying the task's title and current `total_focused_minutes`.
 2. **Given** the timer is `IDLE`, **When** the user taps the timer digits, **Then** a Tap-to-Edit Duration Picker allows selecting `25–300` minutes in `FOCUS` mode or `5–60` minutes in `BREAK` mode.
-3. **Given** `FOCUS` mode is selected, **When** the user selects a companion cat and optional bait (`None` / `Normal Bait` / `Premium Bait`) and taps `START FOCUS`, **Then** `1` bait (if selected) is atomically deducted from `InventoryItem`, and the timer enters `RUNNING`.
+3. **Given** `FOCUS` mode is selected, **When** the user selects a `HEALTHY` companion cat and optional bait (`None` / `Normal Bait` / `Premium Bait`) — or enters **Solo Recovery Focus Mode** (`selectedCompanionCatId = null`, Bait locked to `None`) when all owned cats are `SICK` — and taps `START FOCUS`, **Then** `1` bait (if selected in normal mode) is atomically deducted from `InventoryItem`, and the timer enters `RUNNING`.
 4. **Given** a `FOCUS` session has elapsed `<= 15s` (Grace Period), **When** the user taps `CANCEL`, **Then** the session is cancelled with `0` HP penalty, `1` bait is refunded if consumed at start, no `FocusSession` row is recorded, and `UserPrefsDataStore` is cleared to `IDLE`.
 5. **Given** a `FOCUS` session has elapsed `> 15s`, **When** the user taps `Give Up` and confirms the warning dialog, **Then** `-20 HP` is deducted from `selectedCompanionCatId` (clamped at `0`; if `0`, `health_status` becomes `SICK` and the cat is locked/removed from Cafe per `001-core-architecture`), bait is NOT refunded, and a `FocusSession` row with `outcome_status = 'GIVEN_UP'`, `fish_coins_earned = 0`, `cat_id = NULL` is saved.
 6. **Given** a `BREAK` session is `RUNNING` or `PAUSED`, **When** the user taps `SKIP`, **Then** `0` HP is deducted, `0` coins/cats are awarded, and `FocusSession` is recorded with `outcome_status = 'SKIPPED'`.
@@ -77,12 +87,18 @@ After the `15s` Grace Period, `Give Up` requires holding the button for `~1.2–
 
 ### Edge Cases & Clarified Rules
 
-- **Companion Cat Selection & Soft-Lock Prevention (aligned with `#4`)**:
-  - Users may select any unlocked cat in `OwnedCat` as their Focus companion.
-  - **Healthy cats (`HP > 0`)** are preferred and shown normally.
-  - **SICK cats (`HP == 0`)** are marked `SICK` in the picker. If the user has at least one `HEALTHY` cat, `SICK` cats cannot be selected for Focus. **Soft-lock fallback**: if **all** owned cats are `SICK` (`0 HP`) AND `Wallet.fish_coin_balance < EconomyConfig.CAT_FOOD_PRICE`, the user is still allowed to select a `SICK` cat to complete a `FOCUS` session and earn Fish Coins (giving up while already at `0 HP` keeps `HP = 0`).
+- **Companion Cat Selection & Solo Recovery Focus Mode (aligned with `#4`)**:
+  - **At least 1 `HEALTHY` cat (`HP > 0`)**: User MUST select a `HEALTHY` cat from `OwnedCat` as their Focus companion (`SICK` cats are marked `SICK` and cannot be selected).
+  - **All owned cats `SICK` (`0 HP`) — Solo Recovery Focus Mode**:
+    - `selectedCompanionCatId` is `null` (no companion attached).
+    - Display a cure reminder banner (with a shortcut to Cafe Bag/Shop whenever the user owns `Cat Food` or has `Wallet >= EconomyConfig.CAT_FOOD_PRICE`).
+    - User can still `START FOCUS` normally to earn Fish Coins (`1 Fish Coin / min`, so `30m = 30` coins to buy `Cat Food`), but **Bait is locked to `None`** and **Gacha is disabled (`0%` roll)** to prevent exploiting sick cats.
+    - Giving up in Solo Recovery Focus Mode incurs `0` HP penalty (no companion attached) and still records `FocusSession(GIVEN_UP)` with `0` coins.
+    - As soon as at least 1 cat is cured back to `HEALTHY`, normal companion mode resumes.
 - **Duration Bounds**: `FOCUS` is `25..300` minutes (default `25m`); `BREAK` is `5..60` minutes (default `5m` Short / `15m` Long).
-- **Grace Period Boundary**: Elapsed time `<= 15_000L` ms (`15s`) triggers `CANCEL` (free, bait refunded); `> 15_000L` ms triggers `Give Up` (`-20 HP`, no bait refund).
+- **Grace Period Boundary**: Measured by active elapsed time (`plannedDurationSec * 1000L - remainingMs <= 15_000L`; time spent `PAUSED` does not count). Active elapsed `<= 15_000L` ms (`15s`) triggers `CANCEL` (free, bait refunded); `> 15_000L` ms triggers `Give Up` (`-20 HP`, no bait refund).
+- **Expired `endEpochMs` on Reopen**: If `timerStatus == RUNNING` and `clockProvider.nowEpochMs() >= endEpochMs` when the app reopens, display a `"Session Finished"` banner (`00:00`) and wait for the user to tap `"Claim Rewards"` before persisting `FocusSession(COMPLETED)`, awarding Fish Coins, rolling Gacha, clearing `UserPrefsDataStore`, and showing `SessionCompleteModal` (for `BREAK`, tapping dismisses to `IDLE` with `outcome_status = 'COMPLETED'`).
+- **Active Session Task-Switch Guard**: If a session is already `RUNNING` or `PAUSED` and the user taps `Focus` on a different task from `Tasks`, navigate to `FocusSession` preserving the existing session's original `linkedTaskId` and display a brief notice that a session is already in progress.
 
 ---
 
