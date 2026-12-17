@@ -1,0 +1,27 @@
+package com.purrmodoro.app.core.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+
+/**
+ * Shared Compose helper for parsing custom Tag hex strings (#RRGGBB / #AARRGGBB)
+ * and picking WCAG-contrasting text colors across Light Warm Cream & Dark Espresso themes.
+ */
+object TagColorUtils {
+    private val HEX_REGEX = Regex("^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
+    private val DARK_INK = Color(0xFF1A1412)
+    private val LIGHT_CREAM = Color(0xFFFFFDF9)
+
+    fun parseTagHexColor(hex: String): Color? {
+        val trimmed = hex.trim()
+        if (!HEX_REGEX.matches(trimmed)) return null
+        val rawHex = trimmed.substring(1)
+        val argbHex = if (rawHex.length == 6) "FF$rawHex" else rawHex
+        val argb = argbHex.toLongOrNull(16) ?: return null
+        return Color(argb)
+    }
+
+    fun contrastingTagTextColor(backgroundColor: Color): Color {
+        return if (backgroundColor.luminance() > 0.36f) DARK_INK else LIGHT_CREAM
+    }
+}

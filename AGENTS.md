@@ -28,11 +28,11 @@ Before planning or editing code, always read:
 *(Under `app/src/main/java/com/purrmodoro/app/` unless noted — marked `[planned]` until scaffolded; remove `[planned]` once created.)*
 - **App & Manual DI**: `PurrmodoroApp.kt`, `core/di/AppContainer.kt`
 - **Navigation**: `core/navigation/NavGraph.kt`
-- **Theme & Shared UI**: `core/theme/{Color,Type,Theme}.kt`, `core/ui/components/`, `core/ui/SpriteMapper.kt`
+- **Theme & Shared UI**: `core/theme/{Color,Type,Theme}.kt`, `core/ui/components/`, `core/ui/{SpriteMapper,TagColorUtils}.kt`
 - **Platform & Timer Service**: `core/platform/` (`ClockProvider`, `BackgroundTimerDriver` `[planned]`), `core/platform/android/` (`SystemClockProvider.kt`, `TimerForegroundService.kt` `[planned]`)
 - **Domain & Config**: `domain/model/{CatCatalog,EconomyConfig,EconomyCafeModels,TaskModels}.kt`, `domain/economy/{CoinRewardCalculator,GachaEngine,CompanionEligibilityPolicy,DebugGachaOverrideHolder}.kt`, `domain/tasks/{LocalDateResolver,TaskValidator,TaskSorter,TaskRewardPolicy}.kt`, `domain/repository/{EconomyRepository,CafeRepository,TaskRepository}.kt`
 - **Local Storage (Room/DataStore)**: `data/local/PurrmodoroDatabase.kt`, `data/local/{entity,dao,datastore}/`, `data/repository/{RoomEconomyRepository,RoomCafeRepository,RoomTaskRepository}.kt`
-- **Features**: `feature/cafe/{ui,viewmodel}/`; `feature/{pomodoro,tasks,stats}/{ui,viewmodel}/` `[planned]`
+- **Features**: `feature/{cafe,tasks}/{ui,viewmodel}/`; `feature/{pomodoro,stats}/{ui,viewmodel}/` `[planned]`
 - **Pixel Sprites**: `app/src/main/res/drawable-nodpi/`
 - **Unit Tests**: `app/src/test/java/com/purrmodoro/app/` (`ExampleUnitTest.kt`, `CatCatalogTest.kt`, `CoinRewardCalculatorTest.kt`, `GachaEngineTest.kt`, `CompanionEligibilityPolicyTest.kt`, `CafeViewModelTest.kt`, `TaskRewardPolicyTest.kt`, `TaskSorterTest.kt`, `TaskValidatorTest.kt`; planned: `StatsCalculatorTest`, `TimerStateMachineTest`)
 

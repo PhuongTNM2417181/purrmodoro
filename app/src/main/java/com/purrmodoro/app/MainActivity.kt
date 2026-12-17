@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
@@ -19,6 +20,9 @@ import com.purrmodoro.app.feature.cafe.ui.CafeScreen
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeTimerSnapshot
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeViewModel
+import com.purrmodoro.app.feature.tasks.ui.TasksScreen
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEffect
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksViewModel
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -65,6 +69,40 @@ class MainActivity : ComponentActivity() {
                 val cafeViewModel: CafeViewModel = viewModel(factory = cafeViewModelFactory)
                 val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
 
+                val tasksViewModelFactory = remember(appContainer) {
+                    object : ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                            if (modelClass.isAssignableFrom(TasksViewModel::class.java)) {
+                                return TasksViewModel(
+                                    taskRepository = appContainer.taskRepository,
+                                    taskSorter = appContainer.taskSorter,
+                                    localDateResolver = appContainer.localDateResolver,
+                                    clockProvider = appContainer.clockProvider
+                                ) as T
+                            }
+                            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                        }
+                    }
+                }
+                val tasksViewModel: TasksViewModel = viewModel(factory = tasksViewModelFactory)
+                val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
+
+                LaunchedEffect(tasksViewModel, navController) {
+                    tasksViewModel.effects.collect { effect ->
+                        when (effect) {
+                            is TasksUiEffect.NavigateToFocusTask -> {
+                                navController.navigate(
+                                    PurrmodoroRoute.FocusSession.createRoute(effect.taskId)
+                                )
+                            }
+                            TasksUiEffect.NavigateToActiveFocus -> {
+                                navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
+                            }
+                        }
+                    }
+                }
+
                 PurrmodoroNavShell(
                     navController = navController,
                     coinBalance = cafeUiState.walletBalance,
@@ -77,6 +115,14 @@ class MainActivity : ComponentActivity() {
                             restoreState = true
                         }
                         cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
+                    },
+                    tasksContent = { _, onOpenActiveFocus ->
+                        TasksScreen(
+                            uiState = tasksUiState,
+                            localDateResolver = appContainer.localDateResolver,
+                            onEvent = tasksViewModel::onEvent,
+                            onOpenActiveFocus = onOpenActiveFocus
+                        )
                     },
                     cafeContent = { onStartFocus, onNavigateToStats ->
                         CafeScreen(

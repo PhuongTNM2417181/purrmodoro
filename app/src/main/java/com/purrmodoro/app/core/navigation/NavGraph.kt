@@ -80,10 +80,10 @@ fun PurrmodoroNavShell(
     navController: NavHostController = rememberNavController(),
     coinBalance: Int = EconomyConfig.STARTER_FISH_COINS,
     onCoinClick: (() -> Unit)? = null,
-    tasksContent: @Composable (onFocusTask: (Long) -> Unit) -> Unit = { onFocusTask ->
+    tasksContent: @Composable (onFocusTask: (Long) -> Unit, onOpenActiveFocus: () -> Unit) -> Unit = { onFocusTask, _ ->
         PlaceholderScreen(
             title = "Tasks",
-            subtitle = "Task & Tag management (Issue #19–#20)",
+            subtitle = "Task & Tag management (Issue #14–#15)",
             actionLabel = "Focus Sample Task",
             onAction = { onFocusTask(1L) }
         )
@@ -160,9 +160,14 @@ fun PurrmodoroNavShell(
                     coinBalance = coinBalance,
                     onCoinClick = onCoinClick
                 ) {
-                    tasksContent { taskId ->
-                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
-                    }
+                    tasksContent(
+                        { taskId ->
+                            navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
+                        },
+                        {
+                            navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
+                        }
+                    )
                 }
             }
 

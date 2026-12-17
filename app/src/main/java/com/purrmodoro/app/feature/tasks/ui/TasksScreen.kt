@@ -1,0 +1,443 @@
+package com.purrmodoro.app.feature.tasks.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.purrmodoro.app.core.theme.PurrmodoroTheme
+import com.purrmodoro.app.core.ui.TagColorUtils
+import com.purrmodoro.app.core.ui.components.PurrButton
+import com.purrmodoro.app.core.ui.components.PurrButtonVariant
+import com.purrmodoro.app.core.ui.components.PurrCard
+import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
+import com.purrmodoro.app.domain.model.EconomyConfig
+import com.purrmodoro.app.domain.model.Tag
+import com.purrmodoro.app.domain.model.TaskBonusIneligibilityReason
+import com.purrmodoro.app.domain.model.TaskFilter
+import com.purrmodoro.app.domain.tasks.LocalDateResolver
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksSnackbarMessage
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEvent
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiState
+
+@Composable
+fun TasksScreen(
+    uiState: TasksUiState,
+    localDateResolver: LocalDateResolver,
+    onEvent: (TasksUiEvent) -> Unit,
+    onOpenActiveFocus: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val spacing = PurrmodoroTheme.spacing
+    val snackbarHostState = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                onEvent(TasksUiEvent.RefreshClock)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(uiState.snackbarMessage) {
+        val message = uiState.snackbarMessage ?: return@LaunchedEffect
+        val (text, actionLabel) = when (message) {
+            TasksSnackbarMessage.BonusAwarded ->
+                "+${EconomyConfig.TASK_COMPLETION_BONUS_COINS} Fish Coins! Task bonus claimed." to null
+            is TasksSnackbarMessage.CompletedWithoutBonus ->
+                message.reason.toSnackbarMessage() to null
+            TasksSnackbarMessage.BlockedByActiveTimer ->
+                "Finish or cancel your active Focus session first" to "Open Focus"
+            TasksSnackbarMessage.AnotherTimerRunning ->
+                "A timer session is already active" to "Open Focus"
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = text,
+            actionLabel = actionLabel,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed && actionLabel != null) {
+            onOpenActiveFocus()
+        }
+        onEvent(TasksUiEvent.DismissSnackbar)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.background)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
+        ) {
+            // Daily Anti-Farm Reward Banner (FR-020)
+            DailyTaskBonusBanner(
+                claimedCount = uiState.dailyBonusCount,
+                dailyCap = uiState.dailyBonusCap
+            )
+
+            // Status filter chips: All / Active / Completed
+            val filters = listOf(TaskFilter.ALL, TaskFilter.ACTIVE, TaskFilter.COMPLETED)
+            PurrSegmentedTabs(
+                tabs = listOf("ALL", "ACTIVE", "COMPLETED"),
+                selectedIndex = filters.indexOf(uiState.selectedStatusFilter).coerceAtLeast(0),
+                onSelect = { idx -> onEvent(TasksUiEvent.SelectStatusFilter(filters[idx])) }
+            )
+
+            // Horizontally scrollable single-select Tag filter row (omitted when zero tags exist)
+            if (uiState.tags.isNotEmpty()) {
+                TagFilterRow(
+                    tags = uiState.tags,
+                    selectedTagId = uiState.selectedTagId,
+                    onSelectTag = { tagId -> onEvent(TasksUiEvent.SelectTagFilter(tagId)) }
+                )
+            }
+
+            // Task list or Empty State
+            if (uiState.tasks.isEmpty()) {
+                TasksEmptyState(
+                    hasAnyTasks = uiState.hasAnyTasksInDatabase,
+                    onAddTask = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
+                    onResetFilters = {
+                        onEvent(TasksUiEvent.SelectStatusFilter(TaskFilter.ALL))
+                        onEvent(TasksUiEvent.SelectTagFilter(null))
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    contentPadding = PaddingValues(bottom = 88.dp)
+                ) {
+                    items(
+                        items = uiState.tasks,
+                        key = { it.task.taskId }
+                    ) { cardModel ->
+                        TaskCard(
+                            model = cardModel,
+                            onToggleCompletion = {
+                                onEvent(TasksUiEvent.ToggleTaskCompletion(cardModel.task.taskId))
+                            },
+                            onEdit = {
+                                onEvent(TasksUiEvent.OpenEditTaskModal(cardModel.task))
+                            },
+                            onFocus = {
+                                onEvent(TasksUiEvent.RequestFocusTask(cardModel.task.taskId))
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Tactile "+" FAB (minimum 56dp x 56dp)
+        PurrButton(
+            onClick = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
+            variant = PurrButtonVariant.Primary,
+            shape = PurrmodoroTheme.shapes.large,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(spacing.lg)
+        ) {
+            Text(
+                text = "+ TASK",
+                style = typography.buttonLabel,
+                maxLines = 1
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = spacing.md, vertical = 76.dp)
+        )
+    }
+
+    // Add / Edit Task Modal
+    uiState.taskEditor?.let { draft ->
+        val editingTask = draft.editingTaskId?.let { id ->
+            uiState.tasks.firstOrNull { it.task.taskId == id }?.task
+        }
+        AddEditTaskModal(
+            draft = draft,
+            tags = uiState.tags,
+            editingTask = editingTask,
+            localDateResolver = localDateResolver,
+            onEvent = onEvent
+        )
+    }
+
+    // Inline Add / Edit Tag Dialog
+    uiState.tagEditor?.let { draft ->
+        AddEditTagDialog(
+            draft = draft,
+            onEvent = onEvent
+        )
+    }
+
+    // History-safe Delete Task Confirmation
+    uiState.pendingDeleteTask?.let { task ->
+        ConfirmDeleteTaskDialog(
+            task = task,
+            onConfirm = { onEvent(TasksUiEvent.ConfirmDeleteTask) },
+            onDismiss = { onEvent(TasksUiEvent.DismissDeleteTask) }
+        )
+    }
+
+    // Unlink-safe Delete Tag Confirmation
+    uiState.pendingDeleteTag?.let { tag ->
+        ConfirmDeleteTagDialog(
+            tag = tag,
+            onConfirm = { onEvent(TasksUiEvent.ConfirmDeleteTag) },
+            onDismiss = { onEvent(TasksUiEvent.DismissDeleteTag) }
+        )
+    }
+}
+
+@Composable
+private fun DailyTaskBonusBanner(
+    claimedCount: Int,
+    dailyCap: Int
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val isCapReached = claimedCount >= dailyCap
+
+    PurrCard(
+        emphasized = false,
+        containerColor = if (isCapReached) colors.surfaceSubtle else colors.rarityLegendaryBg,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        ledgeHeight = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Today's Task Bonus: $claimedCount / $dailyCap",
+                    style = typography.labelBadge,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = if (isCapReached) {
+                        "Daily bonus limit reached · resets at midnight"
+                    } else {
+                        "+${EconomyConfig.TASK_COMPLETION_BONUS_COINS} coins after >=${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m focus (on time)"
+                    },
+                    style = typography.bodyRegular,
+                    color = colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TagFilterRow(
+    tags: List<Tag>,
+    selectedTagId: Long?,
+    onSelectTag: (Long?) -> Unit
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item(key = "all_tags") {
+            TagFilterChip(
+                label = "All Tags",
+                customHex = null,
+                selected = selectedTagId == null,
+                onClick = { onSelectTag(null) }
+            )
+        }
+        items(items = tags, key = { it.tagId }) { tag ->
+            TagFilterChip(
+                label = tag.name,
+                customHex = tag.customColorHex,
+                selected = selectedTagId == tag.tagId,
+                onClick = { onSelectTag(tag.tagId) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TagFilterChip(
+    label: String,
+    customHex: String?,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.pill
+    val parsedColor = customHex?.let(TagColorUtils::parseTagHexColor)
+    val bgColor = when {
+        selected && parsedColor != null -> parsedColor
+        selected -> colors.primary
+        else -> colors.surface
+    }
+    val fgColor = when {
+        selected && parsedColor != null -> TagColorUtils.contrastingTagTextColor(parsedColor)
+        selected -> colors.onPrimary
+        else -> colors.textPrimary
+    }
+
+    Row(
+        modifier = Modifier
+            .defaultMinSize(minHeight = 40.dp)
+            .clip(shape)
+            .background(bgColor)
+            .border(
+                width = if (selected) 2.dp else 1.5.dp,
+                color = if (selected) colors.inkBorder else colors.border,
+                shape = shape
+            )
+            .semantics { this.selected = selected }
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (parsedColor != null && !selected) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(parsedColor)
+                    .border(1.dp, colors.inkBorder, CircleShape)
+            )
+        }
+        Text(
+            text = label,
+            style = PurrmodoroTheme.typography.labelBadge,
+            color = fgColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun TasksEmptyState(
+    hasAnyTasks: Boolean,
+    onAddTask: () -> Unit,
+    onResetFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 24.dp)
+        ) {
+            Text(
+                text = if (hasAnyTasks) "NO MATCHING TASKS" else "YOUR TASK LIST IS CLEAR",
+                style = typography.headlineScreen,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = if (hasAnyTasks) {
+                    "No tasks match the current status and tag filter."
+                } else {
+                    "No tasks yet — add one or start Free Focus!"
+                },
+                style = typography.bodyRegular,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            if (hasAnyTasks) {
+                PurrButton(
+                    onClick = onResetFilters,
+                    variant = PurrButtonVariant.Outline
+                ) {
+                    Text("RESET FILTERS")
+                }
+            } else {
+                PurrButton(
+                    onClick = onAddTask,
+                    variant = PurrButtonVariant.Primary
+                ) {
+                    Text("ADD TASK")
+                }
+            }
+        }
+    }
+}
+
+private fun TaskBonusIneligibilityReason.toSnackbarMessage(): String = when (this) {
+    TaskBonusIneligibilityReason.INSUFFICIENT_FOCUS ->
+        "Task completed (+0c) — ${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}+ focused minutes required for +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c bonus."
+    TaskBonusIneligibilityReason.OVERDUE ->
+        "Task completed (+0c) — overdue tasks do not award the +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c bonus."
+    TaskBonusIneligibilityReason.DAILY_CAP_REACHED ->
+        "Task completed (+0c) — daily task bonus limit (${EconomyConfig.TASK_DAILY_BONUS_CAP}/${EconomyConfig.TASK_DAILY_BONUS_CAP}) reached."
+    TaskBonusIneligibilityReason.ALREADY_CLAIMED ->
+        "Task completed (+0c) — bonus was already claimed earlier."
+    TaskBonusIneligibilityReason.NONE_ELIGIBLE ->
+        "Task completed."
+}
