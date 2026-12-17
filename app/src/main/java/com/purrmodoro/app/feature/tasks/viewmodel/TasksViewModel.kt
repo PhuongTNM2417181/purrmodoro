@@ -18,7 +18,6 @@ import com.purrmodoro.app.domain.repository.TaskRepository
 import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.domain.tasks.TaskSorter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +28,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,18 +52,9 @@ class TasksViewModel(
     )
 
     private val localOverrides = MutableStateFlow(LocalUiOverrides())
-    private val manualClockTick = MutableStateFlow(clockProvider.nowEpochMs())
+    private val nowEpochMsFlow = MutableStateFlow(clockProvider.nowEpochMs())
     private val _effects = MutableSharedFlow<TasksUiEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<TasksUiEffect> = _effects.asSharedFlow()
-
-    private val periodicClockTick: Flow<Long> = flow {
-        while (true) {
-            emit(clockProvider.nowEpochMs())
-            delay(CLOCK_TICK_INTERVAL_MS)
-        }
-    }
-
-    private val nowEpochMsFlow: Flow<Long> = merge(manualClockTick, periodicClockTick)
 
     private val dailyBonusCountFlow: Flow<Int> = nowEpochMsFlow
         .map { localDateResolver.toLocalDateString(it) }
@@ -140,7 +128,7 @@ class TasksViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.Eagerly,
         initialValue = TasksUiState()
     )
 
@@ -278,7 +266,7 @@ class TasksViewModel(
             }
 
             TasksUiEvent.RefreshClock -> {
-                manualClockTick.value = clockProvider.nowEpochMs()
+                nowEpochMsFlow.value = clockProvider.nowEpochMs()
             }
 
             TasksUiEvent.DismissSnackbar -> {
@@ -298,7 +286,7 @@ class TasksViewModel(
 
         viewModelScope.launch {
             val result = taskRepository.toggleTaskCompletion(taskId)
-            manualClockTick.value = clockProvider.nowEpochMs()
+            nowEpochMsFlow.value = clockProvider.nowEpochMs()
 
             result.onSuccess { completion ->
                 val message = when {
@@ -360,7 +348,7 @@ class TasksViewModel(
             when (result) {
                 is TaskMutationResult.Success -> {
                     localOverrides.update { it.copy(taskEditor = null, tagEditor = null) }
-                    manualClockTick.value = clockProvider.nowEpochMs()
+                    nowEpochMsFlow.value = clockProvider.nowEpochMs()
                 }
                 is TaskMutationResult.ValidationFailed -> {
                     localOverrides.update { state ->
@@ -388,7 +376,7 @@ class TasksViewModel(
         val target = localOverrides.value.pendingDeleteTask ?: return
         viewModelScope.launch {
             val result = taskRepository.deleteTask(target.taskId)
-            manualClockTick.value = clockProvider.nowEpochMs()
+            nowEpochMsFlow.value = clockProvider.nowEpochMs()
             when (result) {
                 is TaskMutationResult.BlockedByActiveTimer -> {
                     localOverrides.update {
@@ -486,9 +474,9 @@ class TasksViewModel(
             task.totalFocusedMinutes < EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES ->
                 "${task.totalFocusedMinutes}/${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m to unlock +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c"
             dailyBonusCount >= EconomyConfig.TASK_DAILY_BONUS_CAP ->
-                "Focused >=${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m · Daily bonus cap (${EconomyConfig.TASK_DAILY_BONUS_CAP}/${EconomyConfig.TASK_DAILY_BONUS_CAP}) reached"
+                "Focused ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m · Daily bonus cap (${EconomyConfig.TASK_DAILY_BONUS_CAP}/${EconomyConfig.TASK_DAILY_BONUS_CAP}) reached"
             else ->
-                "Focused >=${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c ready"
+                "Focused ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c ready"
         }
     }
 
@@ -499,8 +487,4 @@ class TasksViewModel(
         val activeTimerLink: ActiveTimerLinkState,
         val nowEpochMs: Long
     )
-
-    private companion object {
-        const val CLOCK_TICK_INTERVAL_MS = 30_000L
-    }
 }

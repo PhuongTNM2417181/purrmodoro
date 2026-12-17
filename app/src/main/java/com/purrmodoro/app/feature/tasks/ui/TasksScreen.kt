@@ -60,6 +60,7 @@ import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksSnackbarMessage
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEvent
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiState
+import kotlinx.coroutines.delay
 
 @Composable
 fun TasksScreen(
@@ -75,10 +76,23 @@ fun TasksScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    // Active-screen 30s clock ticker for live OVERDUE & midnight rollover (zero work off-screen)
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            onEvent(TasksUiEvent.RefreshClock)
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
+        var skipInitialResume = true
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                onEvent(TasksUiEvent.RefreshClock)
+                if (skipInitialResume) {
+                    skipInitialResume = false
+                } else {
+                    onEvent(TasksUiEvent.RefreshClock)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -93,9 +107,9 @@ fun TasksScreen(
             is TasksSnackbarMessage.CompletedWithoutBonus ->
                 message.reason.toSnackbarMessage() to null
             TasksSnackbarMessage.BlockedByActiveTimer ->
-                "Finish or cancel your active Focus session first" to "Open Focus"
+                "Finish or cancel your active Focus session first." to "OPEN FOCUS"
             TasksSnackbarMessage.AnotherTimerRunning ->
-                "A timer session is already active" to "Open Focus"
+                "A Focus session is already running." to "OPEN FOCUS"
         }
         val result = snackbarHostState.showSnackbar(
             message = text,
@@ -164,7 +178,8 @@ fun TasksScreen(
                 ) {
                     items(
                         items = uiState.tasks,
-                        key = { it.task.taskId }
+                        key = { it.task.taskId },
+                        contentType = { "task_card" }
                     ) { cardModel ->
                         TaskCard(
                             model = cardModel,
@@ -194,9 +209,44 @@ fun TasksScreen(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = spacing.md, vertical = 76.dp)
-        )
+                .align(Alignment.BottomStart)
+                .padding(start = spacing.lg, end = 84.dp, bottom = spacing.lg)
+        ) { snackbarData ->
+            val isBonus = uiState.snackbarMessage is TasksSnackbarMessage.BonusAwarded
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .retroLedgeSurface(
+                        containerColor = if (isBonus) colors.rarityLegendaryBg else colors.surface,
+                        borderColor = colors.inkBorder,
+                        ledgeColor = colors.surfaceLedge,
+                        cornerRadius = 12.dp,
+                        borderWidth = 2.dp,
+                        ledgeHeight = 3.dp
+                    )
+                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = snackbarData.visuals.message,
+                    style = typography.bodyRegular,
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                snackbarData.visuals.actionLabel?.let { label ->
+                    Text(
+                        text = label,
+                        style = typography.labelBadge,
+                        color = colors.primary,
+                        modifier = Modifier
+                            .clip(PurrmodoroTheme.shapes.small)
+                            .clickable(role = Role.Button) { snackbarData.performAction() }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
     }
 
     // Add / Edit Task Modal
@@ -249,39 +299,36 @@ private fun DailyTaskBonusBanner(
     val typography = PurrmodoroTheme.typography
     val isCapReached = claimedCount >= dailyCap
 
-    PurrCard(
-        emphasized = false,
-        containerColor = if (isCapReached) colors.surfaceSubtle else colors.rarityLegendaryBg,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        ledgeHeight = 2.dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .retroLedgeSurface(
+                containerColor = if (isCapReached) colors.surfaceSubtle else colors.rarityLegendaryBg,
+                borderColor = colors.border,
+                ledgeColor = colors.border,
+                cornerRadius = 12.dp,
+                borderWidth = 1.5.dp,
+                ledgeHeight = 2.dp
+            )
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Today's Task Bonus: $claimedCount / $dailyCap",
-                    style = typography.labelBadge,
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = if (isCapReached) {
-                        "Daily bonus limit reached · resets at midnight"
-                    } else {
-                        "+${EconomyConfig.TASK_COMPLETION_BONUS_COINS} coins after >=${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m focus (on time)"
-                    },
-                    style = typography.bodyRegular,
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        Text(
+            text = "Today's Task Bonus: $claimedCount / $dailyCap",
+            style = typography.labelBadge,
+            color = colors.textPrimary
+        )
+        Text(
+            text = if (isCapReached) {
+                "Daily bonus limit reached · resets at midnight"
+            } else {
+                "+${EconomyConfig.TASK_COMPLETION_BONUS_COINS} coins after ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m focus (on time)"
+            },
+            style = typography.bodyRegular,
+            color = colors.textSecondary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -472,13 +519,13 @@ private fun TasksEmptyState(
 
 private fun TaskBonusIneligibilityReason.toSnackbarMessage(): String = when (this) {
     TaskBonusIneligibilityReason.INSUFFICIENT_FOCUS ->
-        "Task completed (+0c) — ${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}+ focused minutes required for +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c bonus."
+        "Done! Focus ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m on a task to earn +${EconomyConfig.TASK_COMPLETION_BONUS_COINS} coins."
     TaskBonusIneligibilityReason.OVERDUE ->
-        "Task completed (+0c) — overdue tasks do not award the +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c bonus."
+        "Done! No +${EconomyConfig.TASK_COMPLETION_BONUS_COINS} bonus because this task is overdue."
     TaskBonusIneligibilityReason.DAILY_CAP_REACHED ->
-        "Task completed (+0c) — daily task bonus limit (${EconomyConfig.TASK_DAILY_BONUS_CAP}/${EconomyConfig.TASK_DAILY_BONUS_CAP}) reached."
+        "Done! Today's ${EconomyConfig.TASK_DAILY_BONUS_CAP}/${EconomyConfig.TASK_DAILY_BONUS_CAP} task bonus limit is reached."
     TaskBonusIneligibilityReason.ALREADY_CLAIMED ->
-        "Task completed (+0c) — bonus was already claimed earlier."
+        "Done! This task's +${EconomyConfig.TASK_COMPLETION_BONUS_COINS} bonus was already claimed."
     TaskBonusIneligibilityReason.NONE_ELIGIBLE ->
-        "Task completed."
+        "Task done!"
 }

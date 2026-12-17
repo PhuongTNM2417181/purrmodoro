@@ -1,8 +1,10 @@
 package com.purrmodoro.app.feature.tasks.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,11 +39,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -90,20 +105,22 @@ fun AddEditTaskModal(
         onDismissRequest = { onEvent(TasksUiEvent.DismissTaskModal) },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        PurrCard(
-            emphasized = true,
-            containerColor = colors.surface,
-            contentPadding = PaddingValues(spacing.lg),
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = spacing.lg, vertical = spacing.xl)
+                .retroLedgeSurface(
+                    containerColor = colors.surface,
+                    borderColor = colors.inkBorder,
+                    ledgeColor = colors.surfaceLedge,
+                    cornerRadius = 12.dp,
+                    borderWidth = 2.dp,
+                    ledgeHeight = 3.dp
+                )
+                .padding(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.lg + 3.dp)
+                .heightIn(max = 580.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.md)
-            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -114,197 +131,236 @@ fun AddEditTaskModal(
                         style = typography.headlineScreen,
                         color = colors.textPrimary
                     )
-                    TextButton(onClick = { onEvent(TasksUiEvent.DismissTaskModal) }) {
-                        Text(
-                            text = "CLOSE",
-                            style = typography.labelBadge,
-                            color = colors.textSecondary
+                    IconButton(onClick = { onEvent(TasksUiEvent.DismissTaskModal) }) {
+                        CloseModalIcon(
+                            size = 18.dp,
+                            tint = colors.textSecondary,
+                            modifier = Modifier.semantics { contentDescription = "Close" }
                         )
                     }
                 }
 
-                // Title input
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OutlinedTextField(
-                        value = draft.title,
-                        onValueChange = { onEvent(TasksUiEvent.UpdateTaskDraft(title = it)) },
-                        label = { Text("Task Title", style = typography.bodyRegular) },
-                        placeholder = { Text("e.g., Ôn tập giải thuật", style = typography.bodyRegular) },
-                        isError = draft.titleError != null,
-                        singleLine = false,
-                        maxLines = 3,
-                        textStyle = typography.bodyRegular.copy(color = colors.textPrimary),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md)
+                ) {
+                    // Title input
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = draft.titleError?.toDisplayMessage().orEmpty(),
-                            style = typography.bodyRegular,
-                            color = colors.errorSick
-                        )
-                        Text(
-                            text = "${draft.title.trim().length}/120",
+                            text = "TASK TITLE",
                             style = typography.labelBadge,
-                            color = colors.textSecondary
+                            color = colors.textPrimary
                         )
-                    }
-                }
-
-                // Priority selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "PRIORITY",
-                        style = typography.labelBadge,
-                        color = colors.textSecondary
-                    )
-                    val priorityOrder = listOf(TaskPriority.LOW, TaskPriority.MEDIUM, TaskPriority.HIGH)
-                    PurrSegmentedTabs(
-                        tabs = listOf("LOW", "MEDIUM", "HIGH"),
-                        selectedIndex = priorityOrder.indexOf(draft.priority).coerceAtLeast(0),
-                        onSelect = { idx ->
-                            onEvent(TasksUiEvent.UpdateTaskDraft(priority = priorityOrder[idx]))
+                        OutlinedTextField(
+                            value = draft.title,
+                            onValueChange = { onEvent(TasksUiEvent.UpdateTaskDraft(title = it)) },
+                            placeholder = { Text("e.g., Ôn tập giải thuật", style = typography.bodyRegular) },
+                            isError = draft.titleError != null,
+                            singleLine = false,
+                            maxLines = 3,
+                            textStyle = typography.titleCard.copy(color = colors.textPrimary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = draft.titleError?.toDisplayMessage().orEmpty(),
+                                style = typography.bodyRegular,
+                                color = colors.errorSick
+                            )
+                            Text(
+                                text = "${draft.title.trim().length}/120",
+                                style = typography.labelBadge,
+                                color = colors.textSecondary
+                            )
                         }
-                    )
-                }
-
-                // Deadline picker (Date + optional HH:mm)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "DEADLINE (OPTIONAL)",
-                        style = typography.labelBadge,
-                        color = colors.textSecondary
-                    )
-                    Text(
-                        text = draft.deadlineEpochMs?.let { formatDeadlineFull(it) } ?: "No deadline",
-                        style = typography.bodyRegular,
-                        color = if (draft.deadlineError != null) colors.errorSick else colors.textPrimary
-                    )
-                    draft.deadlineError?.let { error ->
-                        Text(
-                            text = error.toDisplayMessage(),
-                            style = typography.bodyRegular,
-                            color = colors.errorSick
-                        )
                     }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        CompactTaskActionButton(
-                            label = if (draft.deadlineEpochMs == null) "SET DATE" else "CHANGE DATE",
-                            containerColor = colors.surfaceSubtle,
-                            contentColor = colors.textPrimary,
-                            onClick = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                                showDatePicker = true
+
+                    // Priority selector
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "PRIORITY",
+                            style = typography.labelBadge,
+                            color = colors.textPrimary
+                        )
+                        val priorityOrder = listOf(TaskPriority.LOW, TaskPriority.MEDIUM, TaskPriority.HIGH)
+                        PurrSegmentedTabs(
+                            tabs = listOf("LOW", "MEDIUM", "HIGH"),
+                            selectedIndex = priorityOrder.indexOf(draft.priority).coerceAtLeast(0),
+                            onSelect = { idx ->
+                                onEvent(TasksUiEvent.UpdateTaskDraft(priority = priorityOrder[idx]))
                             }
                         )
-                        if (draft.deadlineEpochMs != null) {
+                    }
+
+                    // Deadline picker (Date + optional HH:mm)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "DEADLINE (OPTIONAL)",
+                            style = typography.labelBadge,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = draft.deadlineEpochMs?.let { formatDeadlineFull(it) } ?: "No deadline",
+                            style = typography.bodyRegular,
+                            color = if (draft.deadlineError != null) colors.errorSick else colors.textPrimary
+                        )
+                        draft.deadlineError?.let { error ->
+                            Text(
+                                text = error.toDisplayMessage(),
+                                style = typography.bodyRegular,
+                                color = colors.errorSick
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             CompactTaskActionButton(
-                                label = "SET TIME",
+                                label = if (draft.deadlineEpochMs == null) "SET DATE" else "CHANGE DATE",
                                 containerColor = colors.surfaceSubtle,
                                 contentColor = colors.textPrimary,
                                 onClick = {
                                     focusManager.clearFocus()
                                     keyboardController?.hide()
-                                    showTimePicker = true
+                                    showDatePicker = true
                                 }
                             )
-                            CompactTaskActionButton(
-                                label = "CLEAR",
-                                containerColor = colors.surfaceSubtle,
-                                contentColor = colors.errorSick,
-                                onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(clearDeadline = true)) }
-                            )
-                        }
-                    }
-                }
-
-                // Inline Tag picker & manager
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "TAG (OPTIONAL)",
-                            style = typography.labelBadge,
-                            color = colors.textSecondary
-                        )
-                        TextButton(onClick = { onEvent(TasksUiEvent.OpenCreateTagEditor) }) {
-                            Text(
-                                text = "+ NEW TAG",
-                                style = typography.labelBadge,
-                                color = colors.primary
-                            )
+                            if (draft.deadlineEpochMs != null) {
+                                CompactTaskActionButton(
+                                    label = "SET TIME",
+                                    containerColor = colors.surfaceSubtle,
+                                    contentColor = colors.textPrimary,
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        showTimePicker = true
+                                    }
+                                )
+                                CompactTaskActionButton(
+                                    label = "CLEAR",
+                                    containerColor = colors.surfaceSubtle,
+                                    contentColor = colors.errorSick,
+                                    onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(clearDeadline = true)) }
+                                )
+                            }
                         }
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TagSelectablePill(
-                            label = "No Tag",
-                            selected = draft.selectedTagId == null,
-                            customHex = null,
-                            onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(clearTag = true)) }
-                        )
-                        tags.forEach { tag ->
-                            TagSelectablePill(
-                                label = tag.name,
-                                selected = draft.selectedTagId == tag.tagId,
-                                customHex = tag.customColorHex,
-                                onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(tagId = tag.tagId)) }
-                            )
-                        }
-                    }
-
-                    val selectedTag = tags.firstOrNull { it.tagId == draft.selectedTagId }
-                    if (selectedTag != null) {
+                    // Inline Tag picker & manager (compact horizontal LazyRow so many tags never bloat modal)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Manage \"${selectedTag.name}\":",
-                                style = typography.bodyRegular,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                text = "TAG (OPTIONAL)",
+                                style = typography.labelBadge,
+                                color = colors.textPrimary
                             )
-                            TextButton(onClick = { onEvent(TasksUiEvent.OpenEditTagEditor(selectedTag)) }) {
-                                Text("EDIT", style = typography.labelBadge, color = colors.primary)
+                            TextButton(onClick = { onEvent(TasksUiEvent.OpenCreateTagEditor) }) {
+                                Text(
+                                    text = "+ NEW TAG",
+                                    style = typography.labelBadge,
+                                    color = colors.primary
+                                )
                             }
-                            TextButton(onClick = { onEvent(TasksUiEvent.RequestDeleteTag(selectedTag)) }) {
-                                Text("DELETE", style = typography.labelBadge, color = colors.errorSick)
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TagSelectablePill(
+                                label = "No Tag",
+                                selected = draft.selectedTagId == null,
+                                customHex = null,
+                                onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(clearTag = true)) }
+                            )
+                            tags.forEach { tag ->
+                                TagSelectablePill(
+                                    label = tag.name,
+                                    selected = draft.selectedTagId == tag.tagId,
+                                    customHex = tag.customColorHex,
+                                    onClick = { onEvent(TasksUiEvent.UpdateTaskDraft(tagId = tag.tagId)) }
+                                )
+                            }
+                        }
+
+                        val selectedTag = tags.firstOrNull { it.tagId == draft.selectedTagId }
+                        if (selectedTag != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Manage \"${selectedTag.name}\":",
+                                    style = typography.bodyRegular,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { onEvent(TasksUiEvent.OpenEditTagEditor(selectedTag)) }) {
+                                    PencilIcon(
+                                        size = 18.dp,
+                                        tint = colors.primary,
+                                        modifier = Modifier.semantics { contentDescription = "Edit tag" }
+                                    )
+                                }
+                                IconButton(onClick = { onEvent(TasksUiEvent.RequestDeleteTag(selectedTag)) }) {
+                                    TrashIcon(
+                                        size = 18.dp,
+                                        tint = colors.errorSick,
+                                        modifier = Modifier.semantics { contentDescription = "Delete tag" }
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Footer actions
+                // Pinned footer actions (always visible regardless of tag count)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (editingTask != null) {
-                        CompactTaskActionButton(
-                            label = "DELETE",
-                            containerColor = colors.errorSick,
-                            contentColor = colors.onPrimary,
-                            onClick = { onEvent(TasksUiEvent.RequestDeleteTask(editingTask)) }
-                        )
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .semantics { contentDescription = "Delete task" }
+                                .clickable(role = Role.Button) {
+                                    onEvent(TasksUiEvent.RequestDeleteTask(editingTask))
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .retroLedgeSurface(
+                                        containerColor = colors.errorSick,
+                                        borderColor = colors.inkBorder,
+                                        ledgeColor = colors.surfaceLedge,
+                                        cornerRadius = 10.dp,
+                                        borderWidth = 2.dp,
+                                        ledgeHeight = 4.dp
+                                    )
+                                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                TrashIcon(size = 18.dp, tint = colors.onPrimary)
+                            }
+                        }
                     }
                     PurrButton(
                         onClick = { onEvent(TasksUiEvent.DismissTaskModal) },
@@ -323,7 +379,6 @@ fun AddEditTaskModal(
                         Text("SAVE", style = typography.labelBadge)
                     }
                 }
-            }
         }
     }
 
@@ -360,19 +415,22 @@ fun AddEditTaskModal(
             onDismissRequest = { showTimePicker = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            PurrCard(
-                emphasized = true,
-                containerColor = colors.surface,
-                contentPadding = PaddingValues(spacing.lg),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = spacing.lg)
+                    .retroLedgeSurface(
+                        containerColor = colors.surface,
+                        borderColor = colors.inkBorder,
+                        ledgeColor = colors.surfaceLedge,
+                        cornerRadius = 12.dp,
+                        borderWidth = 2.dp,
+                        ledgeHeight = 3.dp
+                    )
+                    .padding(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.lg + 3.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.md)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing.md)
-                ) {
                     Text(
                         text = "SET DEADLINE TIME",
                         style = typography.headlineScreen,
@@ -421,7 +479,6 @@ fun AddEditTaskModal(
                             Text("OK", style = typography.labelBadge, color = colors.primary)
                         }
                     }
-                }
             }
         }
     }
@@ -712,18 +769,21 @@ private fun PurrDatePickerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        PurrCard(
-            emphasized = true,
-            containerColor = colors.surface,
-            contentPadding = PaddingValues(spacing.lg),
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = spacing.lg)
+                .retroLedgeSurface(
+                    containerColor = colors.surface,
+                    borderColor = colors.inkBorder,
+                    ledgeColor = colors.surfaceLedge,
+                    cornerRadius = 12.dp,
+                    borderWidth = 2.dp,
+                    ledgeHeight = 3.dp
+                )
+                .padding(start = spacing.lg, end = spacing.lg, top = spacing.lg, bottom = spacing.lg + 3.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.md)
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(spacing.md)
-            ) {
                 // Header: selected date summary
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -875,7 +935,6 @@ private fun PurrDatePickerDialog(
                         Text("OK", style = typography.labelBadge, color = colors.primary)
                     }
                 }
-            }
         }
     }
 }
@@ -929,6 +988,115 @@ private fun MonthNavButton(
             text = symbol,
             style = PurrmodoroTheme.typography.buttonLabel,
             color = colors.textPrimary
+        )
+    }
+}
+
+@Composable
+private fun CloseModalIcon(
+    size: Dp,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = w * 0.14f
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.20f, h * 0.20f),
+            end = Offset(w * 0.80f, h * 0.80f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.80f, h * 0.20f),
+            end = Offset(w * 0.20f, h * 0.80f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun PencilIcon(
+    size: Dp,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val body = Path().apply {
+            moveTo(w * 0.16f, h * 0.84f)
+            lineTo(w * 0.22f, h * 0.60f)
+            lineTo(w * 0.68f, h * 0.14f)
+            lineTo(w * 0.86f, h * 0.32f)
+            lineTo(w * 0.40f, h * 0.78f)
+            close()
+        }
+        drawPath(path = body, color = tint, style = stroke)
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.58f, h * 0.24f),
+            end = Offset(w * 0.76f, h * 0.42f),
+            strokeWidth = w * 0.10f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun TrashIcon(
+    size: Dp,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val strokeWidth = w * 0.11f
+        val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // Lid handle
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.36f, h * 0.10f),
+            size = Size(w * 0.28f, h * 0.14f),
+            cornerRadius = CornerRadius(w * 0.06f, w * 0.06f),
+            style = stroke
+        )
+        // Lid bar
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.16f, h * 0.26f),
+            end = Offset(w * 0.84f, h * 0.26f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        // Bin body
+        val bin = Path().apply {
+            moveTo(w * 0.24f, h * 0.26f)
+            lineTo(w * 0.30f, h * 0.86f)
+            lineTo(w * 0.70f, h * 0.86f)
+            lineTo(w * 0.76f, h * 0.26f)
+        }
+        drawPath(path = bin, color = tint, style = stroke)
+        // Inner vertical lines
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.42f, h * 0.42f),
+            end = Offset(w * 0.44f, h * 0.72f),
+            strokeWidth = w * 0.09f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.58f, h * 0.42f),
+            end = Offset(w * 0.56f, h * 0.72f),
+            strokeWidth = w * 0.09f,
+            cap = StrokeCap.Round
         )
     }
 }

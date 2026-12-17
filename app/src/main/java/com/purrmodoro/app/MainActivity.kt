@@ -16,6 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import com.purrmodoro.app.core.navigation.PurrmodoroNavShell
 import com.purrmodoro.app.core.navigation.PurrmodoroRoute
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
+import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.feature.cafe.ui.CafeScreen
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeTimerSnapshot
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
@@ -67,7 +68,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val cafeViewModel: CafeViewModel = viewModel(factory = cafeViewModelFactory)
-                val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
+                val walletBalance by appContainer.economyRepository
+                    .observeWalletBalance()
+                    .collectAsStateWithLifecycle(initialValue = EconomyConfig.STARTER_FISH_COINS)
 
                 val tasksViewModelFactory = remember(appContainer) {
                     object : ViewModelProvider.Factory {
@@ -86,7 +89,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val tasksViewModel: TasksViewModel = viewModel(factory = tasksViewModelFactory)
-                val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(tasksViewModel, navController) {
                     tasksViewModel.effects.collect { effect ->
@@ -105,7 +107,7 @@ class MainActivity : ComponentActivity() {
 
                 PurrmodoroNavShell(
                     navController = navController,
-                    coinBalance = cafeUiState.walletBalance,
+                    coinBalance = walletBalance,
                     onCoinClick = {
                         navController.navigate(PurrmodoroRoute.Cafe.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
                         cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
                     },
                     tasksContent = { _, onOpenActiveFocus ->
+                        val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
                         TasksScreen(
                             uiState = tasksUiState,
                             localDateResolver = appContainer.localDateResolver,
@@ -125,6 +128,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     cafeContent = { onStartFocus, onNavigateToStats ->
+                        val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
                         CafeScreen(
                             uiState = cafeUiState,
                             onEvent = cafeViewModel::onEvent,
