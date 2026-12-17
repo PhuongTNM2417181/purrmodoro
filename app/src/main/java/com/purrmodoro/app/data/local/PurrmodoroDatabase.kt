@@ -218,11 +218,11 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
             )
             db.execSQL(
                 "INSERT INTO StoreItem (store_item_id, name, type, price, description) " +
-                    "VALUES (2, 'Normal Bait', 'NORMAL_BAIT', 25, 'Boosts cat discovery chance during Focus.')"
+                    "VALUES (2, 'Normal Bait', 'NORMAL_BAIT', 75, 'Boosts cat discovery chance during Focus.')"
             )
             db.execSQL(
                 "INSERT INTO StoreItem (store_item_id, name, type, price, description) " +
-                    "VALUES (3, 'Premium Bait', 'PREMIUM_BAIT', 50, 'Boosts cat discovery and higher rarity odds.')"
+                    "VALUES (3, 'Premium Bait', 'PREMIUM_BAIT', 150, 'Boosts cat discovery and higher rarity odds.')"
             )
 
             db.execSQL("INSERT INTO InventoryItem (item_id, store_item_id, owned_quantity) VALUES (1, 1, 0)")
@@ -230,7 +230,7 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
             db.execSQL("INSERT INTO InventoryItem (item_id, store_item_id, owned_quantity) VALUES (3, 3, 0)")
 
             // 5. Seed singleton Wallet with enough Fish Coins to buy 1 Premium Bait
-            db.execSQL("INSERT INTO Wallet (wallet_id, fish_coin_balance) VALUES (1, 50)")
+            db.execSQL("INSERT INTO Wallet (wallet_id, fish_coin_balance) VALUES (1, 150)")
         }
     }
 }
