@@ -22,6 +22,15 @@
 
 ---
 
+## Clarifications
+
+### Session 2026-12-17
+- Q: Should Total Focus and Completed KPI cards show all-time totals or filter by the selected Week (7d) / Month (30d) period? → A: Option A — All-Time totals for both Total Focus and Completed across all completed FOCUS sessions; the Week (7d) / Month (30d) switcher controls only the Area Line Chart below.
+- Q: What should the Recent Sessions list include and how should it be bounded? → A: Option A — Only completed FOCUS sessions (mode == "FOCUS" && outcome_status == "COMPLETED"), ordered newest-first, capped at the 20 most recent all-time entries (aligns with ui-guidelines.md §5.6 and reuses FocusSessionDao.observeCompletedFocusSessions() with zero DAO changes).
+- Q: For midnight-crossing sessions and overnight app resume, should Recent Sessions show end_time or start_time and should todayLocalDate auto-refresh on ON_RESUME? → A: Option B — Keep start_time for the Recent Sessions timestamp caption (e.g., "Yesterday · 23:50" even though local_date counts toward completion day for Streak/chart), AND automatically refresh todayLocalDate via StatsEvent.OnRefreshDate whenever StatsScreen enters ON_RESUME so Streak and 7d/30d windows roll over across midnight without restarting the app.
+
+---
+
 ## 2. Clarified Business Rules & Formulas
 
 All domain calculations in `005-statistics` MUST follow these exact rules without inventing alternative formulas during implementation:
@@ -136,6 +145,7 @@ A user opens the `Stats` tab to inspect their 3 KPI cards, toggle between `Week 
 ### Edge Cases
 
 - **Midnight-Crossing Session**: A `FOCUS` session started at `23:50` and completed at `00:15` persists `local_date` of the completion day; it counts toward the completion day's `Streak` and chart bucket, while `Recent Sessions` displays `start_time` (`"Yesterday · 23:50"` or `"MMM d · HH:mm"`).
+- **Overnight App Resume (`ON_RESUME` Refresh)**: When the app stays alive in memory across local midnight (`23:59` → `00:00`), resuming `StatsScreen` dispatches `StatsEvent.OnRefreshDate`, recomputing `todayLocalDate` from `ClockProvider.nowEpochMs()` so `Streak` (mid-day grace or reset) and the `7d`/`30d` chart window roll forward immediately without waiting for a new Room write.
 - **Multiple Sessions on Same Day**: Completing `3` `FOCUS` sessions on the same `local_date` increments `Completed` by `3`, sums their durations into that day's `DailyFocusBucket`, and counts that day as `1` day toward `Streak`.
 - **Month, Year & Leap-Year Boundaries**: Streaks spanning `Feb 28` → `Feb 29` → `Mar 1` or `Dec 31` → `Jan 1` remain unbroken via `kotlinx.datetime.LocalDate.minus(1, DateTimeUnit.DAY)`.
 - **Device Clock Rollback / Future `local_date`**: Any session whose `local_date > todayLocalDate` is ignored by `calculateStreak` and excluded from `[today - N + 1 .. today]` chart buckets so manual clock changes never produce negative streaks or out-of-range chart indices.
@@ -151,7 +161,7 @@ A user opens the `Stats` tab to inspect their 3 KPI cards, toggle between `Week 
 - **FR-001**: `StatsRepository` (`domain/repository/StatsRepository.kt`) MUST expose reactive `Flow` streams of completed `FOCUS` sessions and task titles backed by `FocusSessionDao.observeCompletedFocusSessions()` and `TaskDao.observeAll()` in `RoomStatsRepository`, registered in `AppContainer`.
 - **FR-002**: `StatsCalculator` MUST reside in pure Kotlin (`feature/stats/domain/`), contain zero `android.*`, `java.time.*`, or `java.util.Date` imports, and accept `ClockProvider` and `kotlinx.datetime.TimeZone` (default `TimeZone.currentSystemDefault()`) for deterministic local-date computation.
 - **FR-003**: `StatsCalculator` MUST implement the exact session filter (`mode == "FOCUS" && outcomeStatus == "COMPLETED"`), local-date `Streak` with mid-day grace, All-Time KPI totals (`Streak`, `Total Focus`, `Completed`), `Week (7d)` / `Month (30d)` zero-filled daily buckets, Y-axis ceiling rounding, and `Recent Sessions` mapping capped at `20` items.
-- **FR-004**: `StatsViewModel` MUST expose a single `StateFlow<StatsUiState>` observed in `StatsScreen` via `collectAsStateWithLifecycle()`, expose explicit `StatsEvent` handlers (`OnSelectRange`, `OnSelectChartPoint`), and contain zero `android.*`, `java.time.*`, or `java.util.Date` imports.
+- **FR-004**: `StatsViewModel` MUST expose a single `StateFlow<StatsUiState>` observed in `StatsScreen` via `collectAsStateWithLifecycle()`, expose explicit `StatsEvent` handlers (`OnSelectRange`, `OnSelectChartPoint`, `OnRefreshDate`), refresh `todayLocalDate` whenever `StatsScreen` enters `ON_RESUME`, and contain zero `android.*`, `java.time.*`, or `java.util.Date` imports.
 - **FR-005**: `FocusAreaLineChart` MUST be drawn using pure Compose `Canvas` (no Android View-based chart libraries), support tap and horizontal drag selection, render dashed `Border` gridlines, `2.5.dp` `Primary` stroke, translucent `Primary` gradient fill, and non-overlapping X-axis ticks (`7` weekdays for `7d`, `6` `"MMM d"` ticks for `30d`).
 - **FR-006**: `StatsScreen` MUST render 3 KPI `PurrCard`s, `Week (7d)` / `Month (30d)` switcher, `FocusAreaLineChart` card with tooltip pill, `Recent Sessions` `PurrCard` list (`"Free Focus"` when `taskId == null`), and Day 1 Empty State with a `"Start Focus"` CTA wired to `PurrmodoroRoute.FocusSession` in `NavGraph.kt`.
 - **FR-007**: All UI colors, typography, spacing, and shapes in `feature/stats/` MUST consume `PurrmodoroTheme` tokens and `core/ui/components/` (`PurrCard`, `PurrButton`) with zero hardcoded `Color(0x...)` or custom font declarations.

@@ -77,7 +77,7 @@ app/
    - `buildChartData` emits `7` or `30` zero-filled chronological `DailyFocusBucket`s ending on `today`, computes `yAxisMaxMinutes` (`60` min floor, `30m`/`60m` step rounding), and builds X-axis ticks (`7` weekdays or `6` `"MMM d"` ticks).
    - `buildRecentSessions` joins `taskTitles` (`"Free Focus"` fallback when `taskId == null` or deleted) and caps at `20` newest sessions.
 3. **ViewModel State (`StatsViewModel`)**:
-   - Combines `observeCompletedFocusSessions()`, `observeTaskTitles()`, `selectedRange` (`MutableStateFlow(StatsRange.WEEK_7D)`), and `selectedPointIndex` (`MutableStateFlow<Int?>(null)` defaulting to `today`).
+   - Combines `observeCompletedFocusSessions()`, `observeTaskTitles()`, `selectedRange` (`MutableStateFlow(StatsRange.WEEK_7D)`), `selectedPointIndex` (`MutableStateFlow<Int?>(null)` defaulting to `today`), and `todayLocalDate` (refreshed via `StatsEvent.OnRefreshDate` when `StatsScreen` enters `ON_RESUME`).
    - Switching `StatsRange` resets `selectedPointIndex` to `null` (resolving to `today` index `6` or `29`) and updates `tooltipText`.
 4. **UI Rendering (`StatsScreen` & `FocusAreaLineChart`)**:
    - Observes `StatsUiState` via `collectAsStateWithLifecycle()`.

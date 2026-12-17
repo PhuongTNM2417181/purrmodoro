@@ -104,12 +104,13 @@ data class StatsUiState(
 sealed interface StatsEvent {
     data class OnSelectRange(val range: StatsRange) : StatsEvent
     data class OnSelectChartPoint(val index: Int) : StatsEvent
+    data object OnRefreshDate : StatsEvent
 }
 ```
 
 - **Range Switch Reset Rule**: Handling `OnSelectRange(range)` updates `selectedRange`, rebuilds `chartData`, and resets `selectedPointIndex` to `chartData.buckets.lastIndex.coerceAtLeast(0)` (`today`).
 - **Day 1 Empty State**: `isEmptyDayOne = summary.completedSessionsCount == 0`.
-- **Midnight / Resume Refresh**: Whenever `sessions` emits or `StatsViewModel` refreshes `todayLocalDate()`, streak and buckets recompute cleanly from `ClockProvider.nowEpochMs()`.
+- **Midnight / Resume Refresh**: `StatsScreen` dispatches `StatsEvent.OnRefreshDate` on `ON_RESUME` (via `LifecycleEventEffect(Lifecycle.Event.ON_RESUME)`) so `StatsViewModel` refreshes `todayLocalDate` from `ClockProvider.nowEpochMs()` and recomputes `Streak`, `7d`/`30d` buckets, and relative timestamps cleanly across local midnight.
 
 ---
 
