@@ -248,6 +248,94 @@ class CafeViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `mutation handlers surface success and rejection feedback messages`() = runTest {
+        val fakeCafeRepo = FakeCafeRepository(initialHealthyMochiSlots())
+        val fakeEconomyRepo = FakeEconomyRepository()
+        val vm = createViewModel(fakeCafeRepo, fakeEconomyRepo)
+
+        val collectJob = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        // Empty slot tap -> targeted placement closes drawer and shows placement message
+        vm.onEvent(CafeUiEvent.OnTapEmptySlot(2))
+        runCurrent()
+        assertTrue(vm.uiState.value.isDrawerOpen)
+        vm.onEvent(CafeUiEvent.OnPlaceOrSwapCat(ownedCatId = 1L, targetSlotNumber = 2))
+        runCurrent()
+        assertFalse(vm.uiState.value.isDrawerOpen)
+        assertNull(vm.uiState.value.pendingTargetSlotNumber)
+        assertEquals("Mochi placed in Slot 2.", vm.uiState.value.feedbackMessage)
+
+        // Rejected remove on SICK slot surfaces "Cure before swapping"
+        fakeCafeRepo.nextRemoveResult = CafeMutationResult.Rejected("Cure before swapping")
+        vm.onEvent(CafeUiEvent.OnRemoveCatFromSlot(1))
+        runCurrent()
+        assertEquals("Cure before swapping", vm.uiState.value.feedbackMessage)
+
+        // Shop buy success & insufficient balance rejection
+        vm.onEvent(CafeUiEvent.OnBuyStoreItem(1))
+        runCurrent()
+        assertEquals("Bought 1 Cat Food!", vm.uiState.value.feedbackMessage)
+
+        fakeEconomyRepo.nextBuyResult = EconomyMutationResult.Rejected("Not enough Fish Coins.")
+        vm.onEvent(CafeUiEvent.OnBuyStoreItem(3))
+        runCurrent()
+        assertEquals("Not enough Fish Coins.", vm.uiState.value.feedbackMessage)
+
+        // Bag -> Use Cat Food when all cats are 100 HP rejects without opening CatHealthModal
+        fakeEconomyRepo.setCatFoodQuantity(1)
+        runCurrent()
+        vm.onEvent(CafeUiEvent.OnUseCatFoodFromBag)
+        runCurrent()
+        assertFalse(vm.uiState.value.isHealthModalOpen)
+        assertEquals("All cats are already at full HP!", vm.uiState.value.feedbackMessage)
+
+        // Cure success clears promptCureForCatId and confirms 100 HP restore
+        vm.onEvent(CafeUiEvent.OnCureOrHealCat(1L))
+        runCurrent()
+        assertEquals("Mochi restored to 100 HP!", vm.uiState.value.feedbackMessage)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `Bag Use Cat Food opens CatHealthModal when a cat is injured or sick`() = runTest {
+        val injuredMochi = OwnedCat(
+            ownedCatId = 1L,
+            catId = 1,
+            species = CatCatalog.getById(1)!!,
+            healthStatus = CatHealthStatus.HEALTHY,
+            healthPoint = 80,
+            unlockedTimeEpochMs = 1_000L
+        )
+        val fakeCafeRepo = FakeCafeRepository(
+            initialSlots = listOf(
+                CafeSlot(1, injuredMochi, CafeSlotStatus.IDLE, 0.50f, 0.72f),
+                CafeSlot(2, null, CafeSlotStatus.EMPTY, 0.24f, 0.72f),
+                CafeSlot(3, null, CafeSlotStatus.EMPTY, 0.76f, 0.72f)
+            ),
+            initialCats = listOf(injuredMochi)
+        )
+        val fakeEconomyRepo = FakeEconomyRepository()
+        fakeEconomyRepo.setCatFoodQuantity(1)
+        val vm = createViewModel(fakeCafeRepo, fakeEconomyRepo)
+
+        val collectJob = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        vm.onEvent(CafeUiEvent.OnOpenMenuDrawer)
+        runCurrent()
+        assertTrue(vm.uiState.value.isDrawerOpen)
+
+        vm.onEvent(CafeUiEvent.OnUseCatFoodFromBag)
+        runCurrent()
+        assertFalse(vm.uiState.value.isDrawerOpen)
+        assertTrue(vm.uiState.value.isHealthModalOpen)
+
+        collectJob.cancel()
+    }
+
     private fun createViewModel(
         fakeCafeRepo: FakeCafeRepository,
         fakeEconomyRepo: FakeEconomyRepository,
@@ -294,6 +382,7 @@ class CafeViewModelTest {
         private val slotsFlow = MutableStateFlow(initialSlots)
         private val catsFlow = MutableStateFlow(initialCats)
         var randomizeCallCount = 0
+        var nextRemoveResult: CafeMutationResult = CafeMutationResult.Success
 
         override fun observeCafeSlots(): Flow<List<CafeSlot>> = slotsFlow
         override fun observeOwnedCats(): Flow<List<OwnedCat>> = catsFlow
@@ -305,8 +394,7 @@ class CafeViewModelTest {
         override suspend fun placeOrSwapCat(slotNumber: Int, ownedCatId: Long): CafeMutationResult =
             CafeMutationResult.Success
 
-        override suspend fun removeCatFromSlot(slotNumber: Int): CafeMutationResult =
-            CafeMutationResult.Success
+        override suspend fun removeCatFromSlot(slotNumber: Int): CafeMutationResult = nextRemoveResult
 
         override suspend fun cureOrHealCat(ownedCatId: Long): CafeMutationResult =
             CafeMutationResult.Success
@@ -327,10 +415,18 @@ class CafeViewModelTest {
             )
         )
 
+        var nextBuyResult: EconomyMutationResult = EconomyMutationResult.Success
+
+        fun setCatFoodQuantity(qty: Int) {
+            inventoryFlow.value = inventoryFlow.value.map { item ->
+                if (item.type == StoreItemType.CAT_FOOD) item.copy(ownedQuantity = qty) else item
+            }
+        }
+
         override fun observeWalletBalance(): Flow<Int> = walletFlow
         override fun observeStoreInventory(): Flow<List<StoreItemWithInventory>> = inventoryFlow
         override suspend fun getWalletBalance(): Int = walletFlow.value
-        override suspend fun buyItem(storeItemId: Int): EconomyMutationResult = EconomyMutationResult.Success
+        override suspend fun buyItem(storeItemId: Int): EconomyMutationResult = nextBuyResult
         override suspend fun reserveBait(inventoryItemId: Long): EconomyMutationResult = EconomyMutationResult.Success
         override suspend fun refundBait(inventoryItemId: Long): EconomyMutationResult = EconomyMutationResult.Success
         override suspend fun creditFocusCoins(amount: Int): EconomyMutationResult = EconomyMutationResult.Success

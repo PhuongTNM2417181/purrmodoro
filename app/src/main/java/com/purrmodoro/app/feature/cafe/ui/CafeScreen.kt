@@ -81,7 +81,6 @@ import com.purrmodoro.app.domain.model.OwnedCat
 import com.purrmodoro.app.domain.model.SpriteKey
 import com.purrmodoro.app.domain.model.StoreItemType
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeActiveTimerPill
-import com.purrmodoro.app.feature.cafe.viewmodel.CafeDrawerTab
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiState
 import com.purrmodoro.app.feature.cafe.viewmodel.PetReactionState
@@ -222,21 +221,18 @@ fun CafeScreen(
         }
     }
 
-    // Phase 2 modal/drawer preview hosts (replaced by UnifiedCafeDrawer & CatHealthModal in Issue #11)
     if (uiState.isDrawerOpen) {
-        CafeDrawerPreviewHost(
-            activeTab = uiState.activeDrawerTab,
-            pendingTargetSlotNumber = uiState.pendingTargetSlotNumber,
-            walletBalance = uiState.walletBalance,
-            onSelectTab = { onEvent(CafeUiEvent.OnSelectDrawerTab(it)) },
+        UnifiedCafeDrawer(
+            uiState = uiState,
+            onEvent = onEvent,
             onDismiss = { onEvent(CafeUiEvent.OnDismissDrawer) }
         )
     }
 
     if (uiState.isHealthModalOpen) {
-        CafeHealthModalPreviewHost(
-            slots = displaySlots,
-            ownedCats = uiState.ownedCats,
+        CatHealthModal(
+            uiState = uiState,
+            onEvent = onEvent,
             onDismiss = { onEvent(CafeUiEvent.OnDismissHealthModal) }
         )
     }
@@ -798,165 +794,6 @@ private fun CafeBottomFocusCta(
             maxLines = 1
         )
     }
-}
-
-@Composable
-private fun CafeDrawerPreviewHost(
-    activeTab: CafeDrawerTab,
-    pendingTargetSlotNumber: Int?,
-    walletBalance: Int,
-    onSelectTab: (CafeDrawerTab) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-
-    val title = when (activeTab) {
-        CafeDrawerTab.CATDEX -> "CATDEX"
-        CafeDrawerTab.SHOP -> "SHOP"
-        CafeDrawerTab.BAG -> "BAG"
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = title, style = typography.headlineScreen, color = colors.textPrimary)
-                CoinBadge(balance = walletBalance)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CafeDrawerTab.entries.forEach { tab ->
-                        val selected = tab == activeTab
-                        Surface(
-                            onClick = { onSelectTab(tab) },
-                            shape = PurrmodoroTheme.shapes.small,
-                            color = if (selected) colors.primary else colors.surfaceSubtle,
-                            border = BorderStroke(1.dp, if (selected) colors.primary else colors.border),
-                            shadowElevation = 0.dp,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 40.dp)
-                                    .padding(horizontal = 4.dp)
-                            ) {
-                                Text(
-                                    text = tab.name,
-                                    style = typography.labelBadge,
-                                    color = if (selected) colors.onPrimary else colors.textPrimary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
-                val bodyText = when {
-                    activeTab == CafeDrawerTab.CATDEX && pendingTargetSlotNumber != null ->
-                        "Selecting a healthy cat for Slot $pendingTargetSlotNumber. Full Unified Cafe Drawer ships in Issue #11."
-
-                    activeTab == CafeDrawerTab.CATDEX ->
-                        "Catdex grid (Mochi, Matcha, Yuzu) and 2-way slot actions ship in Issue #11."
-
-                    activeTab == CafeDrawerTab.SHOP ->
-                        "Shop items (Cat Food 30c, Normal Bait 75c, Premium Bait 150c) ship in Issue #11."
-
-                    else ->
-                        "Bag inventory and Cat Food usage ship in Issue #11."
-                }
-                Text(text = bodyText, style = typography.bodyRegular, color = colors.textPrimary)
-            }
-        },
-        confirmButton = {
-            PurrButton(onClick = onDismiss, variant = PurrButtonVariant.Outline) {
-                Text(text = "Close", style = typography.labelBadge)
-            }
-        }
-    )
-}
-
-@Composable
-private fun CafeHealthModalPreviewHost(
-    slots: List<CafeSlot>,
-    ownedCats: List<OwnedCat>,
-    onDismiss: () -> Unit
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textPrimary,
-        title = {
-            Text(text = "CAT HEALTH", style = typography.headlineScreen, color = colors.textPrimary)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                slots.forEach { slot ->
-                    val cat = slot.ownedCat
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = if (cat != null) {
-                                "Slot ${slot.slotNumber}: ${cat.species.name} (${cat.healthPoint} HP)"
-                            } else {
-                                "Slot ${slot.slotNumber}: Empty"
-                            },
-                            style = typography.bodyRegular,
-                            color = if (cat?.healthStatus == CatHealthStatus.SICK) {
-                                colors.errorSick
-                            } else {
-                                colors.textPrimary
-                            }
-                        )
-                        if (cat != null) {
-                            CatHpBar(
-                                healthPoint = cat.healthPoint,
-                                maxHealthPoint = EconomyConfig.MAX_CAT_HP,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-                val unassignedSick = ownedCats.filter { cat ->
-                    cat.healthStatus == CatHealthStatus.SICK &&
-                        slots.none { it.ownedCat?.ownedCatId == cat.ownedCatId }
-                }
-                if (unassignedSick.isNotEmpty()) {
-                    Text(
-                        text = "Unassigned sick cats: ${unassignedSick.joinToString { it.species.name }}",
-                        style = typography.bodyRegular,
-                        color = colors.errorSick
-                    )
-                }
-                Text(
-                    text = "Full Cat Health Modal cure/heal actions ship in Issue #11.",
-                    style = typography.bodyRegular,
-                    color = colors.textSecondary
-                )
-            }
-        },
-        confirmButton = {
-            PurrButton(onClick = onDismiss, variant = PurrButtonVariant.Outline) {
-                Text(text = "Close", style = typography.labelBadge)
-            }
-        }
-    )
 }
 
 @Composable

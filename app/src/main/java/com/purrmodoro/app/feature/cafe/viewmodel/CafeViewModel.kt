@@ -297,6 +297,7 @@ class CafeViewModel(
     }
 
     private fun handlePlaceOrSwapCat(ownedCatId: Long, targetSlotNumber: Int) {
+        val wasTargetingEmptySlot = transientState.value.pendingTargetSlotNumber == targetSlotNumber
         viewModelScope.launch {
             when (val result = cafeRepository.placeOrSwapCat(targetSlotNumber, ownedCatId)) {
                 CafeMutationResult.Success -> {
@@ -307,6 +308,7 @@ class CafeViewModel(
                         ?: "Cat"
                     transientState.update {
                         it.copy(
+                            isDrawerOpen = if (wasTargetingEmptySlot) false else it.isDrawerOpen,
                             pendingTargetSlotNumber = null,
                             feedbackMessage = "$catName placed in Slot $targetSlotNumber."
                         )
