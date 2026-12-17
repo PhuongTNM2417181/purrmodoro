@@ -1,6 +1,7 @@
 package com.purrmodoro.app.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -29,7 +30,7 @@ fun RarityBadge(
         modifier = modifier,
         shape = PurrmodoroTheme.shapes.small,
         color = background,
-        border = BorderStroke(1.dp, foreground),
+        border = BorderStroke(1.5.dp, foreground),
         shadowElevation = 0.dp
     ) {
         Text(
@@ -47,7 +48,9 @@ fun RarityBadge(
 private fun RarityBadgeLightPreview() {
     PurrmodoroTheme(darkTheme = false) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier
+                .background(PurrmodoroTheme.colors.background)
+                .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             RarityBadge(CatRarity.BASIC)
@@ -62,7 +65,9 @@ private fun RarityBadgeLightPreview() {
 private fun RarityBadgeDarkPreview() {
     PurrmodoroTheme(darkTheme = true) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier
+                .background(PurrmodoroTheme.colors.background)
+                .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             RarityBadge(CatRarity.BASIC)
