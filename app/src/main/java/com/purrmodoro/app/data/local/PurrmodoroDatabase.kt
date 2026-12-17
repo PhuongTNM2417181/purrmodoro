@@ -23,6 +23,7 @@ import com.purrmodoro.app.data.local.entity.StoreItemEntity
 import com.purrmodoro.app.data.local.entity.TagEntity
 import com.purrmodoro.app.data.local.entity.TaskEntity
 import com.purrmodoro.app.data.local.entity.WalletEntity
+import com.purrmodoro.app.domain.model.EconomyConfig
 
 @Database(
     entities = [
@@ -203,7 +204,7 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
             // 2. Seed 1 starter BASIC OwnedCat
             db.execSQL(
                 "INSERT INTO OwnedCat (owned_cat_id, cat_id, health_status, health_point, unlocked_time) " +
-                    "VALUES (1, 1, 'HEALTHY', 100, $nowEpochMs)"
+                    "VALUES (1, 1, 'HEALTHY', ${EconomyConfig.MAX_CAT_HP}, $nowEpochMs)"
             )
 
             // 3. Seed 3 fixed CafeSlots (Slot 1 occupied by starter cat, Slots 2 & 3 EMPTY)
@@ -214,15 +215,15 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
             // 4. Seed 3 StoreItems and 1:1 InventoryItems (owned_quantity = 0)
             db.execSQL(
                 "INSERT INTO StoreItem (store_item_id, name, type, price, description) " +
-                    "VALUES (1, 'Cat Food', 'CAT_FOOD', 30, 'Cures a sick cat and restores full HP.')"
+                    "VALUES (1, 'Cat Food', 'CAT_FOOD', ${EconomyConfig.PRICE_CAT_FOOD}, 'Cures a sick cat and restores full HP.')"
             )
             db.execSQL(
                 "INSERT INTO StoreItem (store_item_id, name, type, price, description) " +
-                    "VALUES (2, 'Normal Bait', 'NORMAL_BAIT', 75, 'Boosts cat discovery chance during Focus.')"
+                    "VALUES (2, 'Normal Bait', 'NORMAL_BAIT', ${EconomyConfig.PRICE_NORMAL_BAIT}, 'Boosts cat discovery chance during Focus.')"
             )
             db.execSQL(
                 "INSERT INTO StoreItem (store_item_id, name, type, price, description) " +
-                    "VALUES (3, 'Premium Bait', 'PREMIUM_BAIT', 150, 'Boosts cat discovery and higher rarity odds.')"
+                    "VALUES (3, 'Premium Bait', 'PREMIUM_BAIT', ${EconomyConfig.PRICE_PREMIUM_BAIT}, 'Boosts cat discovery and higher rarity odds.')"
             )
 
             db.execSQL("INSERT INTO InventoryItem (item_id, store_item_id, owned_quantity) VALUES (1, 1, 0)")
@@ -230,7 +231,9 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
             db.execSQL("INSERT INTO InventoryItem (item_id, store_item_id, owned_quantity) VALUES (3, 3, 0)")
 
             // 5. Seed singleton Wallet with enough Fish Coins to buy 1 Premium Bait
-            db.execSQL("INSERT INTO Wallet (wallet_id, fish_coin_balance) VALUES (1, 150)")
+            db.execSQL(
+                "INSERT INTO Wallet (wallet_id, fish_coin_balance) VALUES (1, ${EconomyConfig.STARTER_FISH_COINS})"
+            )
         }
     }
 }

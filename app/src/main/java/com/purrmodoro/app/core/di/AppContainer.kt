@@ -5,6 +5,14 @@ import com.purrmodoro.app.core.platform.ClockProvider
 import com.purrmodoro.app.core.platform.android.SystemClockProvider
 import com.purrmodoro.app.data.local.PurrmodoroDatabase
 import com.purrmodoro.app.data.local.datastore.UserPrefsDataStore
+import com.purrmodoro.app.data.repository.RoomCafeRepository
+import com.purrmodoro.app.data.repository.RoomEconomyRepository
+import com.purrmodoro.app.domain.economy.CoinRewardCalculator
+import com.purrmodoro.app.domain.economy.CompanionEligibilityPolicy
+import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
+import com.purrmodoro.app.domain.economy.GachaEngine
+import com.purrmodoro.app.domain.repository.CafeRepository
+import com.purrmodoro.app.domain.repository.EconomyRepository
 
 /**
  * Manual dependency injection container for Purrmodoro.
@@ -34,4 +42,30 @@ class AppContainer(context: Context) {
     val storeItemDao by lazy { database.storeItemDao() }
     val inventoryItemDao by lazy { database.inventoryItemDao() }
     val focusSessionDao by lazy { database.focusSessionDao() }
+
+    // Domain Economy & Gacha Engines
+    val coinRewardCalculator: CoinRewardCalculator by lazy {
+        CoinRewardCalculator()
+    }
+
+    val gachaEngine: GachaEngine by lazy {
+        GachaEngine()
+    }
+
+    val companionEligibilityPolicy: CompanionEligibilityPolicy by lazy {
+        CompanionEligibilityPolicy()
+    }
+
+    val debugGachaOverrideHolder: DebugGachaOverrideHolder by lazy {
+        DebugGachaOverrideHolder()
+    }
+
+    // Repositories
+    val economyRepository: EconomyRepository by lazy {
+        RoomEconomyRepository(database)
+    }
+
+    val cafeRepository: CafeRepository by lazy {
+        RoomCafeRepository(database)
+    }
 }
