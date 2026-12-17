@@ -229,3 +229,29 @@ fun StatsChartIcon(
         )
     }
 }
+
+@Composable
+fun BackArrowIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 14.dp,
+    tint: Color = PurrmodoroTheme.colors.textPrimary
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = w * 0.16f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val chevron = Path().apply {
+            moveTo(w * 0.56f, h * 0.18f)
+            lineTo(w * 0.20f, h * 0.50f)
+            lineTo(w * 0.56f, h * 0.82f)
+        }
+        drawPath(path = chevron, color = tint, style = stroke)
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.24f, h * 0.50f),
+            end = Offset(w * 0.86f, h * 0.50f),
+            strokeWidth = w * 0.16f,
+            cap = StrokeCap.Round
+        )
+    }
+}

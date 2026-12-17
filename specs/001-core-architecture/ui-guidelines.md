@@ -71,11 +71,11 @@ Designed for comfortable late-night study sessions while preserving the cozy caf
 
 | Token Name | Hex | Role & Usage |
 | :--- | :--- | :--- |
-| `Background` | `#1A1412` | Espresso dark screen background (`Tasks`, `Stats`, `Focus Session`) |
-| `Surface` | `#271F1B` | Card backgrounds, modal sheets, Top App Bar, Outline buttons, HUD value surface (`92%` alpha over Cafe) |
-| `SurfaceSubtle` | `#352B26` | Subtle containers, Bottom Dock base, inactive pill tracks, filter chips, daily cap banner, HP bar track |
+| `Background` | `#231B18` | Espresso dark screen background (`Tasks`, `Stats`, `Focus Session`) |
+| `Surface` | `#312622` | Card backgrounds, modal sheets, Top App Bar, Outline buttons, HUD value surface (`92%` alpha over Cafe) |
+| `SurfaceSubtle` | `#3E312B` | Subtle containers, Bottom Dock base, inactive pill tracks, filter chips, daily cap banner, HP bar track |
 | `Border` | `#4D3F37` | Default `1.dp`–`1.5.dp` dividers, subtle card borders, input outlines |
-| `InkBorder` | `#5C4B42` | Visible continuous `1.5.dp`–`2.dp` outline on dark surfaces |
+| `InkBorder` | `#0F0B0A` | Deep espresso continuous `1.5.dp`–`2.dp` outline unified with `SurfaceLedge` |
 | `SurfaceLedge` | `#0F0B0A` | Deep espresso solid 2D bottom-ledge fill under buttons, HUD pills, and dock |
 | `Primary` | `#D68894` | Dusty Rose (lightened for dark contrast) — Primary CTAs, active tabs, center `Cafe` dock button |
 | `Secondary` | `#85A36E` | Matcha Olive (lightened) — Positive/completed indicators, cure/heal feedback, healthy HP bar segments |
@@ -91,7 +91,7 @@ Designed for comfortable late-night study sessions while preserving the cozy caf
 
 | Rarity Token (Dark) | Hex | Background Tint (`Bg`) | Rarity |
 | :--- | :--- | :--- | :--- |
-| `RarityBasic` | `#B5A59A` | `RarityBasicBg = #352B26` | `BASIC` |
+| `RarityBasic` | `#B5A59A` | `RarityBasicBg = #3E312B` | `BASIC` |
 | `RarityEpic` | `#B29CE8` | `RarityEpicBg = #2E2640` | `EPIC` |
 | `RarityLegendary` | `#F0C466` | `RarityLegendaryBg = #3D3018` | `LEGENDARY` |
 
@@ -143,10 +143,10 @@ Two font families work together via `PurrmodoroTypography`:
 
 Docked container (`SurfaceSubtle` fill, `2.dp` continuous rounded `InkBorder`, `3.dp` `SurfaceLedge` bottom lip, `navigationBarsPadding()`), 3 equal tabs:
 1. **Left**: `Tasks` (checklist icon)
-2. **Center (Default Home — Elevated Dock Key)**: `Cafe` (coffee cup icon) — rises subtly above the dock rail as a rounded tactile key (`Primary` fill + `OnPrimary` content when active; `Surface` + `InkBorder` when inactive)
+2. **Center (Default Home)**: `Cafe` (coffee cup icon)
 3. **Right**: `Stats` (bar chart icon)
 
-Active left/right tab highlights in `Primary`; inactive tabs use `TextPrimary` / `TextSecondary`. All 3 tabs maintain `>= 48.dp` touch targets.
+Whichever tab is **active** rises above the dock rail as a rounded tactile key (`Primary` fill, `OnPrimary` icon/label, `2.dp` `InkBorder`, `3.dp` `SurfaceLedge`). Inactive tabs sit flush on the dock rail using `TextPrimary`. All 3 tabs maintain `>= 48.dp` touch targets.
 
 ### 5.2 Shared Top App Bar & Active Timer Return Path
 

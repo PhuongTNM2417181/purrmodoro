@@ -1,5 +1,7 @@
 package com.purrmodoro.app.core.navigation
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -43,6 +45,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
+import com.purrmodoro.app.core.ui.components.BackArrowIcon
 import com.purrmodoro.app.core.ui.components.CafeCupIcon
 import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.PurrButton
@@ -134,17 +137,20 @@ fun PurrmodoroNavShell(
                                 isFocusRoute -> "Focus Session"
                                 else -> "Purrmodoro"
                             }
-                            Text(text = title, style = typography.headlineScreen)
+                            Text(
+                                text = title,
+                                style = typography.headlineScreen,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         },
                         navigationIcon = {
                             if (isFocusRoute) {
-                                TextButton(onClick = { navController.popBackStack() }) {
-                                    Text(
-                                        text = "← Cafe",
-                                        style = typography.bodyRegular,
-                                        color = colors.textPrimary
-                                    )
-                                }
+                                RetroBackChip(
+                                    label = "CAFE",
+                                    onClick = { navController.popBackStack() },
+                                    modifier = Modifier.padding(start = 10.dp, end = 6.dp)
+                                )
                             }
                         },
                         actions = {
@@ -217,6 +223,51 @@ fun PurrmodoroNavShell(
 }
 
 @Composable
+private fun RetroBackChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.small
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(top = 2.dp)
+                    .clip(shape)
+                    .background(colors.surfaceLedge)
+            )
+            Row(
+                modifier = Modifier
+                    .padding(bottom = 2.dp)
+                    .clip(shape)
+                    .background(colors.surfaceSubtle)
+                    .border(1.5.dp, colors.inkBorder, shape)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                BackArrowIcon(size = 13.dp, tint = colors.textPrimary)
+                Text(
+                    text = label,
+                    style = PurrmodoroTheme.typography.labelBadge,
+                    color = colors.textPrimary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun HandheldRetroDock(
     selectedTab: PurrmodoroRoute,
     onSelectTab: (PurrmodoroRoute) -> Unit,
@@ -225,22 +276,28 @@ internal fun HandheldRetroDock(
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val dockShape = RoundedCornerShape(14.dp)
-    val centerKeyShape = RoundedCornerShape(12.dp)
+    val activeKeyShape = RoundedCornerShape(12.dp)
     val ledgeHeight = 3.dp
+
+    val dockTabs = listOf(
+        Triple(PurrmodoroRoute.Tasks, "TASKS", "tasks"),
+        Triple(PurrmodoroRoute.Cafe, "CAFE", "cafe"),
+        Triple(PurrmodoroRoute.Stats, "STATS", "stats")
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.background)
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
         // Outer dock rail with continuous rounded border and 2D bottom ledge
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min)
+                .height(62.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -249,107 +306,86 @@ internal fun HandheldRetroDock(
                     .clip(dockShape)
                     .background(colors.surfaceLedge)
             )
-
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .matchParentSize()
                     .padding(bottom = ledgeHeight)
                     .clip(dockShape)
                     .background(colors.surfaceSubtle)
                     .border(2.dp, colors.inkBorder, dockShape)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left tab: Tasks
-                val tasksSelected = selectedTab == PurrmodoroRoute.Tasks
-                val tasksTint = if (tasksSelected) colors.primary else colors.textPrimary
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .semantics { selected = tasksSelected }
-                        .clickable(role = Role.Tab) { onSelectTab(PurrmodoroRoute.Tasks) }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    TasksIcon(size = 20.dp, tint = tasksTint)
-                    Text(
-                        text = "TASKS",
-                        style = typography.labelBadge,
-                        color = tasksTint,
-                        maxLines = 1
-                    )
-                }
-
-                // Spacer reserving center slot for elevated Cafe key
-                Box(modifier = Modifier.weight(1.1f))
-
-                // Right tab: Stats
-                val statsSelected = selectedTab == PurrmodoroRoute.Stats
-                val statsTint = if (statsSelected) colors.primary else colors.textPrimary
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .semantics { selected = statsSelected }
-                        .clickable(role = Role.Tab) { onSelectTab(PurrmodoroRoute.Stats) }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    StatsChartIcon(size = 20.dp, tint = statsTint)
-                    Text(
-                        text = "STATS",
-                        style = typography.labelBadge,
-                        color = statsTint,
-                        maxLines = 1
-                    )
-                }
-            }
+            )
         }
 
-        // Center elevated Cafe dock key (rises above the dock rail)
-        val cafeSelected = selectedTab == PurrmodoroRoute.Cafe
-        val centerBg = if (cafeSelected) colors.primary else colors.surface
-        val centerContent = if (cafeSelected) colors.onPrimary else colors.textPrimary
-
-        Box(
+        // 3 equal tab slots; whichever tab is active rises above the dock rail
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .offset(y = (-6).dp)
-                .defaultMinSize(minWidth = 104.dp, minHeight = 56.dp)
-                .height(IntrinsicSize.Min)
-                .semantics { selected = cafeSelected }
-                .clickable(role = Role.Tab) { onSelectTab(PurrmodoroRoute.Cafe) }
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.Bottom
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(top = ledgeHeight)
-                    .clip(centerKeyShape)
-                    .background(colors.surfaceLedge)
-            )
-            Column(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 104.dp)
-                    .padding(bottom = ledgeHeight)
-                    .clip(centerKeyShape)
-                    .background(centerBg)
-                    .border(2.dp, colors.inkBorder, centerKeyShape)
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                CafeCupIcon(size = 22.dp, tint = centerContent)
-                Text(
-                    text = "CAFE",
-                    style = typography.labelBadge,
-                    color = centerContent,
-                    maxLines = 1
+            dockTabs.forEach { (route, label, iconKey) ->
+                val isSelected = selectedTab == route
+                val liftOffset by animateDpAsState(
+                    targetValue = if (isSelected) (-6).dp else 0.dp,
+                    animationSpec = tween(durationMillis = 120),
+                    label = "DockTabLift_$iconKey"
                 )
+                val contentTint = if (isSelected) colors.onPrimary else colors.textPrimary
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .offset(y = liftOffset)
+                        .padding(horizontal = 2.dp)
+                        .defaultMinSize(minHeight = 58.dp)
+                        .height(IntrinsicSize.Min)
+                        .semantics { selected = isSelected }
+                        .clickable(role = Role.Tab) { onSelectTab(route) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .padding(top = ledgeHeight)
+                                .clip(activeKeyShape)
+                                .background(colors.surfaceLedge)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = if (isSelected) ledgeHeight else 5.dp)
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .clip(activeKeyShape)
+                                        .background(colors.primary)
+                                        .border(2.dp, colors.inkBorder, activeKeyShape)
+                                        .padding(vertical = 8.dp)
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .padding(vertical = 7.dp)
+                                }
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        when (iconKey) {
+                            "tasks" -> TasksIcon(size = 20.dp, tint = contentTint)
+                            "cafe" -> CafeCupIcon(size = 22.dp, tint = contentTint)
+                            else -> StatsChartIcon(size = 20.dp, tint = contentTint)
+                        }
+                        Text(
+                            text = label,
+                            style = typography.labelBadge,
+                            color = contentTint,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }

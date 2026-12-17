@@ -58,11 +58,11 @@ val LightPurrmodoroColors = PurrmodoroColors(
 )
 
 val DarkPurrmodoroColors = PurrmodoroColors(
-    background = Color(0xFF1A1412),
-    surface = Color(0xFF271F1B),
-    surfaceSubtle = Color(0xFF352B26),
+    background = Color(0xFF231B18),
+    surface = Color(0xFF312622),
+    surfaceSubtle = Color(0xFF3E312B),
     border = Color(0xFF4D3F37),
-    inkBorder = Color(0xFF5C4B42),
+    inkBorder = Color(0xFF0F0B0A),
     surfaceLedge = Color(0xFF0F0B0A),
     primary = Color(0xFFD68894),
     secondary = Color(0xFF85A36E),
@@ -76,7 +76,7 @@ val DarkPurrmodoroColors = PurrmodoroColors(
     scrim = Color(0xA6000000),
     sickCatTint = Color(0xFF6859B8),
     rarityBasic = Color(0xFFB5A59A),
-    rarityBasicBg = Color(0xFF352B26),
+    rarityBasicBg = Color(0xFF3E312B),
     rarityEpic = Color(0xFFB29CE8),
     rarityEpicBg = Color(0xFF2E2640),
     rarityLegendary = Color(0xFFF0C466),
