@@ -7,12 +7,19 @@ import com.purrmodoro.app.data.local.PurrmodoroDatabase
 import com.purrmodoro.app.data.local.datastore.UserPrefsDataStore
 import com.purrmodoro.app.data.repository.RoomCafeRepository
 import com.purrmodoro.app.data.repository.RoomEconomyRepository
+import com.purrmodoro.app.data.repository.RoomTaskRepository
 import com.purrmodoro.app.domain.economy.CoinRewardCalculator
 import com.purrmodoro.app.domain.economy.CompanionEligibilityPolicy
 import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
 import com.purrmodoro.app.domain.economy.GachaEngine
 import com.purrmodoro.app.domain.repository.CafeRepository
 import com.purrmodoro.app.domain.repository.EconomyRepository
+import com.purrmodoro.app.domain.repository.TaskRepository
+import com.purrmodoro.app.domain.tasks.KotlinxLocalDateResolver
+import com.purrmodoro.app.domain.tasks.LocalDateResolver
+import com.purrmodoro.app.domain.tasks.TaskRewardPolicy
+import com.purrmodoro.app.domain.tasks.TaskSorter
+import com.purrmodoro.app.domain.tasks.TaskValidator
 
 /**
  * Manual dependency injection container for Purrmodoro.
@@ -60,6 +67,23 @@ class AppContainer(context: Context) {
         DebugGachaOverrideHolder()
     }
 
+    // Domain Task Management Engines
+    val localDateResolver: LocalDateResolver by lazy {
+        KotlinxLocalDateResolver()
+    }
+
+    val taskValidator: TaskValidator by lazy {
+        TaskValidator()
+    }
+
+    val taskSorter: TaskSorter by lazy {
+        TaskSorter()
+    }
+
+    val taskRewardPolicy: TaskRewardPolicy by lazy {
+        TaskRewardPolicy()
+    }
+
     // Repositories
     val economyRepository: EconomyRepository by lazy {
         RoomEconomyRepository(database)
@@ -67,5 +91,16 @@ class AppContainer(context: Context) {
 
     val cafeRepository: CafeRepository by lazy {
         RoomCafeRepository(database)
+    }
+
+    val taskRepository: TaskRepository by lazy {
+        RoomTaskRepository(
+            database = database,
+            userPrefsDataStore = userPrefsDataStore,
+            clockProvider = clockProvider,
+            localDateResolver = localDateResolver,
+            taskValidator = taskValidator,
+            taskRewardPolicy = taskRewardPolicy
+        )
     }
 }
