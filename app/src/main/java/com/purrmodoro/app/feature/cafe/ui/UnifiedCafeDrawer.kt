@@ -1,7 +1,7 @@
 package com.purrmodoro.app.feature.cafe.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,8 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +64,7 @@ import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrCard
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
 import com.purrmodoro.app.core.ui.components.RarityBadge
+import com.purrmodoro.app.core.ui.components.retroLedgeSurface
 import com.purrmodoro.app.domain.model.CafeSlot
 import com.purrmodoro.app.domain.model.CafeSlotStatus
 import com.purrmodoro.app.domain.model.CatCatalog
@@ -119,13 +120,49 @@ internal fun UnifiedCafeDrawerContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    UnifiedCafeDrawerBody(
+        walletBalance = uiState.walletBalance,
+        activeDrawerTab = uiState.activeDrawerTab,
+        ownedCats = uiState.ownedCats,
+        cafeSlots = uiState.cafeSlots,
+        storeInventory = uiState.storeInventory,
+        pendingTargetSlotNumber = uiState.pendingTargetSlotNumber,
+        feedbackMessage = uiState.feedbackMessage,
+        onEvent = onEvent,
+        onDismiss = onDismiss,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun UnifiedCafeDrawerBody(
+    walletBalance: Int,
+    activeDrawerTab: CafeDrawerTab,
+    ownedCats: List<OwnedCat>,
+    cafeSlots: List<CafeSlot>,
+    storeInventory: List<StoreItemWithInventory>,
+    pendingTargetSlotNumber: Int?,
+    feedbackMessage: String?,
+    onEvent: (CafeUiEvent) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val shapes = PurrmodoroTheme.shapes
 
     var lastFeedback by remember { mutableStateOf("") }
-    if (uiState.feedbackMessage != null) {
-        lastFeedback = uiState.feedbackMessage
+    if (feedbackMessage != null) {
+        lastFeedback = feedbackMessage
+    }
+
+    val catdexScrollState = rememberScrollState()
+    val shopScrollState = rememberScrollState()
+    val bagScrollState = rememberScrollState()
+    val activeScrollState = when (activeDrawerTab) {
+        CafeDrawerTab.CATDEX -> catdexScrollState
+        CafeDrawerTab.SHOP -> shopScrollState
+        CafeDrawerTab.BAG -> bagScrollState
     }
 
     Box(modifier = modifier) {
@@ -152,7 +189,7 @@ internal fun UnifiedCafeDrawerContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CoinBadge(balance = uiState.walletBalance)
+                    CoinBadge(balance = walletBalance)
                     Box(
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -172,7 +209,7 @@ internal fun UnifiedCafeDrawerContent(
             // Segmented Catdex / Shop / Bag tabs (rounded 2D bottom-ledge)
             PurrSegmentedTabs(
                 tabs = listOf("CATDEX", "SHOP", "BAG"),
-                selectedIndex = CafeDrawerTab.entries.indexOf(uiState.activeDrawerTab).coerceAtLeast(0),
+                selectedIndex = CafeDrawerTab.entries.indexOf(activeDrawerTab).coerceAtLeast(0),
                 onSelect = { index ->
                     val tab = CafeDrawerTab.entries.getOrNull(index) ?: return@PurrSegmentedTabs
                     onEvent(CafeUiEvent.OnSelectDrawerTab(tab))
@@ -182,31 +219,34 @@ internal fun UnifiedCafeDrawerContent(
 
             HorizontalDivider(thickness = 1.dp, color = colors.border)
 
-            // Scrollable sub-tab body
+            // Scrollable sub-tab body with independent scroll state per tab
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(activeScrollState)
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                when (uiState.activeDrawerTab) {
+                when (activeDrawerTab) {
                     CafeDrawerTab.CATDEX -> CatdexTabContent(
-                        uiState = uiState,
+                        ownedCats = ownedCats,
+                        cafeSlots = cafeSlots,
+                        storeInventory = storeInventory,
+                        pendingTargetSlotNumber = pendingTargetSlotNumber,
                         onEvent = onEvent
                     )
 
                     CafeDrawerTab.SHOP -> ShopTabContent(
-                        walletBalance = uiState.walletBalance,
-                        storeInventory = uiState.storeInventory,
+                        walletBalance = walletBalance,
+                        storeInventory = storeInventory,
                         onBuyItem = { storeItemId ->
                             onEvent(CafeUiEvent.OnBuyStoreItem(storeItemId))
                         }
                     )
 
                     CafeDrawerTab.BAG -> BagTabContent(
-                        storeInventory = uiState.storeInventory,
+                        storeInventory = storeInventory,
                         onUseCatFood = { onEvent(CafeUiEvent.OnUseCatFoodFromBag) },
                         onOpenShop = { onEvent(CafeUiEvent.OnSelectDrawerTab(CafeDrawerTab.SHOP)) }
                     )
@@ -214,42 +254,37 @@ internal fun UnifiedCafeDrawerContent(
             }
         }
 
-        // Floating toast popup overlay (no layout shift on grid/list)
+        // Floating toast popup overlay (single-pass retro ledge, no layout shift)
         AnimatedVisibility(
-            visible = uiState.feedbackMessage != null,
+            visible = feedbackMessage != null,
             enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            val toastShape = shapes.pill
-            Box(modifier = Modifier.height(IntrinsicSize.Min)) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .padding(top = 3.dp)
-                        .clip(toastShape)
-                        .background(colors.surfaceLedge)
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(bottom = 3.dp)
-                        .clip(toastShape)
-                        .background(colors.surface)
-                        .border(2.dp, colors.inkBorder, toastShape)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = lastFeedback,
-                        style = typography.bodyRegular,
-                        color = colors.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
+            Box(
+                modifier = Modifier
+                    .retroLedgeSurface(
+                        shape = shapes.pill,
+                        containerColor = colors.surface,
+                        borderColor = colors.inkBorder,
+                        ledgeColor = colors.surfaceLedge,
+                        borderWidth = 2.dp,
+                        ledgeHeight = 3.dp
                     )
-                }
+                    .padding(bottom = 3.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = lastFeedback,
+                    style = typography.bodyRegular,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
@@ -257,30 +292,35 @@ internal fun UnifiedCafeDrawerContent(
 
 @Composable
 private fun CatdexTabContent(
-    uiState: CafeUiState,
+    ownedCats: List<OwnedCat>,
+    cafeSlots: List<CafeSlot>,
+    storeInventory: List<StoreItemWithInventory>,
+    pendingTargetSlotNumber: Int?,
     onEvent: (CafeUiEvent) -> Unit
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val shapes = PurrmodoroTheme.shapes
 
-    val ownedByCatId = remember(uiState.ownedCats) {
-        uiState.ownedCats.associateBy { it.catId }
+    val ownedByCatId = remember(ownedCats) {
+        ownedCats.associateBy { it.catId }
     }
-    val slotByOwnedCatId = remember(uiState.cafeSlots) {
-        uiState.cafeSlots
+    val slotByOwnedCatId = remember(cafeSlots) {
+        cafeSlots
             .mapNotNull { slot -> slot.ownedCat?.let { cat -> cat.ownedCatId to slot } }
             .toMap()
     }
-    val catFoodQuantity = uiState.storeInventory
-        .firstOrNull { it.type == StoreItemType.CAT_FOOD }
-        ?.ownedQuantity
-        ?: 0
+    val catFoodQuantity = remember(storeInventory) {
+        storeInventory
+            .firstOrNull { it.type == StoreItemType.CAT_FOOD }
+            ?.ownedQuantity
+            ?: 0
+    }
 
     var detailCatId by remember { mutableStateOf<Int?>(null) }
 
     // Banner when opened from an empty CafeSlot ("+ Place cat")
-    val pendingSlot = uiState.pendingTargetSlotNumber
+    val pendingSlot = pendingTargetSlotNumber
     if (pendingSlot != null) {
         Surface(
             shape = shapes.medium,
@@ -303,7 +343,7 @@ private fun CatdexTabContent(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${uiState.ownedCats.size}/${CatCatalog.species.size}",
+                    text = "${ownedCats.size}/${CatCatalog.species.size}",
                     style = typography.labelBadge,
                     color = colors.primary
                 )
@@ -353,7 +393,7 @@ private fun CatdexTabContent(
                 SelectedCatActionCard(
                     cat = selectedOwnedCat,
                     occupiedSlot = slotByOwnedCatId[selectedOwnedCat.ownedCatId],
-                    allSlots = uiState.cafeSlots,
+                    allSlots = cafeSlots,
                     catFoodQuantity = catFoodQuantity,
                     onEvent = { event ->
                         onEvent(event)
@@ -428,8 +468,9 @@ private fun CatdexGridCell(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val ledgeHeight = 3.dp
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed) 2.dp else 0.dp,
+    val targetPressPx = with(LocalDensity.current) { if (isPressed) 2.dp.toPx() else 0f }
+    val pressOffsetPxState = animateFloatAsState(
+        targetValue = targetPressPx,
         animationSpec = tween(durationMillis = 60),
         label = "CatdexCellPressOffset"
     )
@@ -458,26 +499,23 @@ private fun CatdexGridCell(
                 role = Role.Button,
                 onClick = onClick
             )
+            .retroLedgeSurface(
+                shape = shapes.medium,
+                containerColor = containerColor,
+                borderColor = borderColor,
+                ledgeColor = ledgeColor,
+                borderWidth = borderWidth,
+                ledgeHeight = ledgeHeight,
+                pressOffsetPx = { pressOffsetPxState.value }
+            )
+            .padding(bottom = ledgeHeight)
     ) {
-        // Stationary 2D bottom ledge
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(top = ledgeHeight)
-                .clip(shapes.medium)
-                .background(ledgeColor)
-        )
-
-        // Tactile card face that depresses smoothly on press
+        // Tactile card face content that depresses smoothly via GPU graphicsLayer
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .padding(bottom = ledgeHeight)
-                .offset(y = pressOffset)
-                .clip(shapes.medium)
-                .background(containerColor)
-                .border(borderWidth, borderColor, shapes.medium)
+                .graphicsLayer { translationY = pressOffsetPxState.value }
                 .padding(horizontal = 4.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -822,7 +860,9 @@ private fun ShopTabContent(
     storeInventory.forEach { item ->
         val canAfford = walletBalance >= item.price
         val itemSpriteKey = item.type.toSpriteKey()
-        val itemBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(itemSpriteKey))
+        val itemBitmap = SpriteMapper.rememberCachedImageBitmap(
+            SpriteMapper.drawableRes(itemSpriteKey)
+        )
 
         PurrCard(
             contentPadding = PaddingValues(14.dp),
@@ -910,7 +950,9 @@ private fun BagTabContent(
     }
 
     visibleItems.forEach { item ->
-        val itemBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(item.type.toSpriteKey()))
+        val itemBitmap = SpriteMapper.rememberCachedImageBitmap(
+            SpriteMapper.drawableRes(item.type.toSpriteKey())
+        )
 
         PurrCard(
             contentPadding = PaddingValues(14.dp),

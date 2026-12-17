@@ -25,12 +25,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -97,26 +96,34 @@ internal fun CatHealthModalContent(
     val typography = PurrmodoroTheme.typography
     val shapes = PurrmodoroTheme.shapes
 
-    val catFoodQty = uiState.storeInventory
-        .firstOrNull { it.type == StoreItemType.CAT_FOOD }
-        ?.ownedQuantity
-        ?: 0
-    val catFoodBitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(SpriteKey.ITEM_CAT_FOOD))
+    val catFoodQty = remember(uiState.storeInventory) {
+        uiState.storeInventory
+            .firstOrNull { it.type == StoreItemType.CAT_FOOD }
+            ?.ownedQuantity
+            ?: 0
+    }
+    val catFoodBitmap = SpriteMapper.rememberCachedImageBitmap(
+        SpriteMapper.drawableRes(SpriteKey.ITEM_CAT_FOOD)
+    )
 
-    val displaySlots = if (uiState.cafeSlots.isNotEmpty()) {
-        uiState.cafeSlots.sortedBy { it.slotNumber }
-    } else {
-        EconomyConfig.CAFE_SLOT_ANCHORS.values
-            .sortedBy { it.slotNumber }
-            .map { anchor ->
-                CafeSlot(anchor.slotNumber, null, CafeSlotStatus.EMPTY, anchor.anchorX, anchor.anchorY)
-            }
+    val displaySlots = remember(uiState.cafeSlots) {
+        if (uiState.cafeSlots.isNotEmpty()) {
+            uiState.cafeSlots.sortedBy { it.slotNumber }
+        } else {
+            EconomyConfig.CAFE_SLOT_ANCHORS.values
+                .sortedBy { it.slotNumber }
+                .map { anchor ->
+                    CafeSlot(anchor.slotNumber, null, CafeSlotStatus.EMPTY, anchor.anchorX, anchor.anchorY)
+                }
+        }
     }
 
-    val slottedCatIds = displaySlots.mapNotNull { it.ownedCat?.ownedCatId }.toSet()
-    val unassignedNeedingCare = uiState.ownedCats.filter { cat ->
-        cat.ownedCatId !in slottedCatIds &&
-            (cat.healthStatus == CatHealthStatus.SICK || cat.healthPoint < EconomyConfig.MAX_CAT_HP)
+    val unassignedNeedingCare = remember(uiState.ownedCats, displaySlots) {
+        val slottedCatIds = displaySlots.mapNotNull { it.ownedCat?.ownedCatId }.toSet()
+        uiState.ownedCats.filter { cat ->
+            cat.ownedCatId !in slottedCatIds &&
+                (cat.healthStatus == CatHealthStatus.SICK || cat.healthPoint < EconomyConfig.MAX_CAT_HP)
+        }
     }
 
     Column(

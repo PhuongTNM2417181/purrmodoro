@@ -19,8 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -45,7 +43,7 @@ fun CatSprite(
     contentDescription: String? = null
 ) {
     val colors = PurrmodoroTheme.colors
-    val spriteSheet = ImageBitmap.imageResource(SpriteMapper.drawableRes(spec.spriteKey))
+    val spriteSheet = SpriteMapper.rememberCachedImageBitmap(SpriteMapper.drawableRes(spec.spriteKey))
     val safeFrameCount = spec.frameCount.coerceAtLeast(1)
     val frameDelayMs = (1000L / spec.fps.coerceAtLeast(1)).coerceAtLeast(16L)
 
@@ -60,13 +58,15 @@ fun CatSprite(
         }
     }
 
-    val sickTintFilter = if (isSick) {
-        ColorFilter.tint(
-            color = colors.sickCatTint.copy(alpha = 0.40f),
-            blendMode = BlendMode.SrcAtop
-        )
-    } else {
-        null
+    val sickTintFilter = remember(isSick, colors.sickCatTint) {
+        if (isSick) {
+            ColorFilter.tint(
+                color = colors.sickCatTint.copy(alpha = 0.40f),
+                blendMode = BlendMode.SrcAtop
+            )
+        } else {
+            null
+        }
     }
 
     Box(
@@ -117,7 +117,7 @@ fun AnimatedOverlaySprite(
     loop: Boolean = true
 ) {
     val spec = CatCatalog.overlayAnimationFor(overlayKey)
-    val bitmap = ImageBitmap.imageResource(SpriteMapper.drawableRes(overlayKey))
+    val bitmap = SpriteMapper.rememberCachedImageBitmap(SpriteMapper.drawableRes(overlayKey))
     val safeFrameCount = spec.frameCount.coerceAtLeast(1)
     val frameDelayMs = (1000L / spec.fps.coerceAtLeast(1)).coerceAtLeast(16L)
 
