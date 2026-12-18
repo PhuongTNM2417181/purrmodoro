@@ -163,20 +163,14 @@ fun PurrmodoroNavShell(
                 )
         ) {
             composable(PurrmodoroRoute.Tasks.route) {
-                PurrmodoroTopBarScreen(
-                    title = "Tasks",
-                    coinBalance = coinBalance,
-                    onCoinClick = onCoinClick
-                ) {
-                    tasksContent(
-                        { taskId ->
-                            navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
-                        },
-                        {
-                            navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
-                        }
-                    )
-                }
+                tasksContent(
+                    { taskId ->
+                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
+                    },
+                    {
+                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
+                    }
+                )
             }
 
             composable(PurrmodoroRoute.Cafe.route) {

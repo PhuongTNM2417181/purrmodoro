@@ -105,23 +105,27 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val onOpenCafeShop: () -> Unit = {
+                    navController.navigate(PurrmodoroRoute.Cafe.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                    cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
+                }
+
                 PurrmodoroNavShell(
                     navController = navController,
                     coinBalance = walletBalance,
-                    onCoinClick = {
-                        navController.navigate(PurrmodoroRoute.Cafe.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                        cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
-                    },
+                    onCoinClick = onOpenCafeShop,
                     tasksContent = { _, onOpenActiveFocus ->
                         val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
                         TasksScreen(
                             uiState = tasksUiState,
+                            coinBalance = walletBalance,
+                            onCoinClick = onOpenCafeShop,
                             taskEditorState = tasksViewModel.taskEditorState,
                             tagEditorState = tasksViewModel.tagEditorState,
                             localDateResolver = appContainer.localDateResolver,

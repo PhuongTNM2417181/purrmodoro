@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -32,13 +34,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +55,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
+import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
@@ -79,6 +85,8 @@ fun TasksScreen(
     onEvent: (TasksUiEvent) -> Unit,
     onOpenActiveFocus: () -> Unit,
     modifier: Modifier = Modifier,
+    coinBalance: Int = EconomyConfig.STARTER_FISH_COINS,
+    onCoinClick: (() -> Unit)? = null,
     taskEditorState: StateFlow<TaskEditorDraft?> = remember { MutableStateFlow(null) },
     tagEditorState: StateFlow<TagEditorDraft?> = remember { MutableStateFlow(null) }
 ) {
@@ -87,6 +95,7 @@ fun TasksScreen(
     val spacing = PurrmodoroTheme.spacing
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
+    var showBonusInfoDialog by remember { mutableStateOf(false) }
 
     // Active-screen 30s clock ticker for live OVERDUE & midnight rollover (zero work off-screen)
     LaunchedEffect(Unit) {
@@ -142,51 +151,91 @@ fun TasksScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-            verticalArrangement = Arrangement.spacedBy(spacing.md)
+                .statusBarsPadding()
         ) {
-            // Daily Anti-Farm Reward Banner (FR-020)
-            DailyTaskBonusBanner(
-                claimedCount = uiState.dailyBonusCount,
-                dailyCap = uiState.dailyBonusCap
-            )
-
-            // Status filter chips: All / Active / Done
-            PurrSegmentedTabs(
-                tabs = TASK_STATUS_TAB_LABELS,
-                selectedIndex = TASK_STATUS_FILTERS.indexOf(uiState.selectedStatusFilter).coerceAtLeast(0),
-                onSelect = { idx -> onEvent(TasksUiEvent.SelectStatusFilter(TASK_STATUS_FILTERS[idx])) }
-            )
-
-            // Horizontally scrollable single-select Tag filter row (omitted when zero tags exist)
-            if (uiState.tags.isNotEmpty()) {
-                TagFilterRow(
-                    tags = uiState.tags,
-                    selectedTagId = uiState.selectedTagId,
-                    onSelectTag = { tagId -> onEvent(TasksUiEvent.SelectTagFilter(tagId)) }
+            // Compact seamless Top Bar (~52dp, no horizontal divider) with integrated Bonus chip + CoinBadge
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.lg, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "TASKS",
+                    style = typography.headlineScreen,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DailyBonusHeaderChip(
+                        claimedCount = uiState.dailyBonusCount,
+                        dailyCap = uiState.dailyBonusCap,
+                        onClick = { showBonusInfoDialog = true }
+                    )
+                    CoinBadge(
+                        balance = coinBalance,
+                        onClick = onCoinClick
+                    )
+                }
             }
 
-            // Task list or Empty State
-            if (uiState.tasks.isEmpty()) {
-                TasksEmptyState(
-                    hasAnyTasks = uiState.hasAnyTasksInDatabase,
-                    onResetFilters = {
-                        onEvent(TasksUiEvent.SelectStatusFilter(TaskFilter.ALL))
-                        onEvent(TasksUiEvent.SelectTagFilter(null))
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+            // Scrollable list with Filters (ALL/ACTIVE/DONE + Tag chips) as first header item
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                contentPadding = PaddingValues(
+                    start = spacing.lg,
+                    end = spacing.lg,
+                    top = 4.dp,
+                    bottom = 88.dp
                 )
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
-                    contentPadding = PaddingValues(bottom = 88.dp)
-                ) {
+            ) {
+                item(key = "tasks_filters", contentType = "tasks_filters") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PurrSegmentedTabs(
+                            tabs = TASK_STATUS_TAB_LABELS,
+                            selectedIndex = TASK_STATUS_FILTERS
+                                .indexOf(uiState.selectedStatusFilter)
+                                .coerceAtLeast(0),
+                            onSelect = { idx ->
+                                onEvent(TasksUiEvent.SelectStatusFilter(TASK_STATUS_FILTERS[idx]))
+                            }
+                        )
+
+                        if (uiState.tags.isNotEmpty()) {
+                            TagFilterRow(
+                                tags = uiState.tags,
+                                selectedTagId = uiState.selectedTagId,
+                                onSelectTag = { tagId ->
+                                    onEvent(TasksUiEvent.SelectTagFilter(tagId))
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (uiState.tasks.isEmpty()) {
+                    item(key = "tasks_empty", contentType = "tasks_empty") {
+                        TasksEmptyState(
+                            hasAnyTasks = uiState.hasAnyTasksInDatabase,
+                            onResetFilters = {
+                                onEvent(TasksUiEvent.SelectStatusFilter(TaskFilter.ALL))
+                                onEvent(TasksUiEvent.SelectTagFilter(null))
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 48.dp, bottom = 24.dp)
+                        )
+                    }
+                } else {
                     items(
                         items = uiState.tasks,
                         key = { it.task.taskId },
@@ -209,19 +258,19 @@ fun TasksScreen(
             }
         }
 
-        // Compact square "+" FAB in bottom-right corner
-        TasksAddFab(
+        // Bottom-center "+ NEW TASK" FAB — completely clear of right-aligned FOCUS column
+        TasksNewTaskFab(
             onClick = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(spacing.lg)
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
         )
 
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = spacing.lg, end = 84.dp, bottom = spacing.lg)
+                .align(Alignment.BottomCenter)
+                .padding(start = spacing.lg, end = spacing.lg, bottom = 74.dp)
         ) { snackbarData ->
             val isBonus = uiState.snackbarMessage is TasksSnackbarMessage.BonusAwarded
             Row(
@@ -260,6 +309,14 @@ fun TasksScreen(
         }
     }
 
+    if (showBonusInfoDialog) {
+        DailyTaskBonusInfoDialog(
+            claimedCount = uiState.dailyBonusCount,
+            dailyCap = uiState.dailyBonusCap,
+            onDismiss = { showBonusInfoDialog = false }
+        )
+    }
+
     // Isolated modal host so keystrokes in AddEditTaskModal / AddEditTagDialog never recompose TasksScreen
     TasksEditorModalHost(
         taskEditorState = taskEditorState,
@@ -287,6 +344,117 @@ fun TasksScreen(
             onDismiss = { onEvent(TasksUiEvent.DismissDeleteTag) }
         )
     }
+}
+
+@Composable
+private fun DailyBonusHeaderChip(
+    claimedCount: Int,
+    dailyCap: Int,
+    onClick: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val shape = PurrmodoroTheme.shapes.pill
+    val isCapReached = claimedCount >= dailyCap
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val targetPressPx = with(LocalDensity.current) { if (isPressed) 1.5.dp.toPx() else 0f }
+    val pressOffsetPxState = animateFloatAsState(
+        targetValue = targetPressPx,
+        animationSpec = tween(durationMillis = 60),
+        label = "DailyBonusChipPress"
+    )
+
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics {
+                contentDescription = "Daily Task Bonus $claimedCount of $dailyCap, tap for details"
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .retroLedgeSurface(
+                    shape = shape,
+                    containerColor = if (isCapReached) colors.surfaceSubtle else colors.rarityLegendaryBg,
+                    borderColor = colors.inkBorder,
+                    ledgeColor = colors.surfaceLedge,
+                    borderWidth = 1.5.dp,
+                    ledgeHeight = 2.dp,
+                    pressOffsetPx = { pressOffsetPxState.value }
+                )
+                .padding(bottom = 2.dp)
+                .graphicsLayer { translationY = pressOffsetPxState.value }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = "★",
+                style = PurrmodoroTheme.typography.labelBadge,
+                color = if (isCapReached) colors.textSecondary else colors.accentCoin,
+                maxLines = 1
+            )
+            Text(
+                text = "$claimedCount/$dailyCap",
+                style = PurrmodoroTheme.typography.labelBadge,
+                color = if (isCapReached) colors.textSecondary else colors.textPrimary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyTaskBonusInfoDialog(
+    claimedCount: Int,
+    dailyCap: Int,
+    onDismiss: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val isCapReached = claimedCount >= dailyCap
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = "★ TASK BONUS ($claimedCount/$dailyCap)",
+                style = typography.titleCard,
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = if (isCapReached) {
+                        "You have claimed all $dailyCap/$dailyCap task completion bonuses for today. Resets at midnight!"
+                    } else {
+                        "Earn +${EconomyConfig.TASK_COMPLETION_BONUS_COINS} Fish Coins when you complete a task on time after focusing ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m on it."
+                    },
+                    style = typography.bodyRegular,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "Up to $dailyCap bonus tasks per day (resets at local midnight).",
+                    style = typography.bodyRegular,
+                    color = colors.textSecondary
+                )
+            }
+        },
+        confirmButton = {
+            PurrButton(onClick = onDismiss, variant = PurrButtonVariant.Primary) {
+                Text("GOT IT", style = typography.labelBadge)
+            }
+        }
+    )
 }
 
 @Composable
@@ -319,48 +487,6 @@ private fun TasksEditorModalHost(
         AddEditTagDialog(
             draft = draft,
             onEvent = onEvent
-        )
-    }
-}
-
-@Composable
-private fun DailyTaskBonusBanner(
-    claimedCount: Int,
-    dailyCap: Int
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-    val isCapReached = claimedCount >= dailyCap
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .retroLedgeSurface(
-                shape = PurrmodoroTheme.shapes.medium,
-                containerColor = if (isCapReached) colors.surfaceSubtle else colors.rarityLegendaryBg,
-                borderColor = colors.border,
-                ledgeColor = colors.border,
-                borderWidth = 1.5.dp,
-                ledgeHeight = 2.dp
-            )
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = "Today's Task Bonus: $claimedCount / $dailyCap",
-            style = typography.labelBadge,
-            color = colors.textPrimary
-        )
-        Text(
-            text = if (isCapReached) {
-                "Daily bonus limit reached · resets at midnight"
-            } else {
-                "+${EconomyConfig.TASK_COMPLETION_BONUS_COINS} coins after ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m focus (on time)"
-            },
-            style = typography.bodyRegular,
-            color = colors.textSecondary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -419,27 +545,26 @@ private fun TagFilterChip(
 
     Row(
         modifier = Modifier
-            .defaultMinSize(minHeight = 40.dp)
+            .defaultMinSize(minHeight = 36.dp)
             .clip(shape)
             .background(bgColor)
             .border(
-                width = if (selected) 2.dp else 1.5.dp,
+                width = if (selected) 1.5.dp else 1.dp,
                 color = if (selected) colors.inkBorder else colors.border,
                 shape = shape
             )
             .semantics { this.selected = selected }
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (parsedColor != null && !selected) {
             Box(
                 modifier = Modifier
-                    .size(10.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
                     .background(parsedColor)
-                    .border(1.dp, colors.inkBorder, CircleShape)
             )
         }
         Text(
@@ -453,12 +578,12 @@ private fun TagFilterChip(
 }
 
 @Composable
-private fun TasksAddFab(
+private fun TasksNewTaskFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PurrmodoroTheme.colors
-    val shape = PurrmodoroTheme.shapes.medium
+    val shape = PurrmodoroTheme.shapes.large
     val ledgeHeight = 4.dp
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -468,12 +593,12 @@ private fun TasksAddFab(
     val pressOffsetPxState = animateFloatAsState(
         targetValue = targetPressPx,
         animationSpec = tween(durationMillis = 60),
-        label = "TasksAddFabPressOffset"
+        label = "TasksNewTaskFabPressOffset"
     )
 
     Box(
         modifier = modifier
-            .size(56.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -493,11 +618,13 @@ private fun TasksAddFab(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "+",
-            style = PurrmodoroTheme.typography.headlineScreen,
+            text = "+ NEW TASK",
+            style = PurrmodoroTheme.typography.buttonLabel,
             color = colors.onPrimary,
             maxLines = 1,
-            modifier = Modifier.graphicsLayer { translationY = pressOffsetPxState.value }
+            modifier = Modifier
+                .graphicsLayer { translationY = pressOffsetPxState.value }
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         )
     }
 }
