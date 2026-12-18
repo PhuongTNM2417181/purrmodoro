@@ -258,7 +258,7 @@ fun TasksScreen(
             }
         }
 
-        // Bottom-center "+ NEW TASK" FAB — completely clear of right-aligned FOCUS column
+        // Bottom-center "+" FAB — completely clear of right-aligned FOCUS column
         TasksNewTaskFab(
             onClick = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
             modifier = Modifier
@@ -354,10 +354,13 @@ private fun DailyBonusHeaderChip(
 ) {
     val colors = PurrmodoroTheme.colors
     val shape = PurrmodoroTheme.shapes.pill
+    val ledgeHeight = 3.dp
     val isCapReached = claimedCount >= dailyCap
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val targetPressPx = with(LocalDensity.current) { if (isPressed) 1.5.dp.toPx() else 0f }
+    val targetPressPx = with(LocalDensity.current) {
+        if (isPressed) (ledgeHeight - 1.dp).toPx() else 0f
+    }
     val pressOffsetPxState = animateFloatAsState(
         targetValue = targetPressPx,
         animationSpec = tween(durationMillis = 60),
@@ -378,7 +381,7 @@ private fun DailyBonusHeaderChip(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .retroLedgeSurface(
                     shape = shape,
@@ -386,27 +389,32 @@ private fun DailyBonusHeaderChip(
                     borderColor = colors.inkBorder,
                     ledgeColor = colors.surfaceLedge,
                     borderWidth = 1.5.dp,
-                    ledgeHeight = 2.dp,
+                    ledgeHeight = ledgeHeight,
                     pressOffsetPx = { pressOffsetPxState.value }
                 )
-                .padding(bottom = 2.dp)
-                .graphicsLayer { translationY = pressOffsetPxState.value }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(bottom = ledgeHeight),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "★",
-                style = PurrmodoroTheme.typography.labelBadge,
-                color = if (isCapReached) colors.textSecondary else colors.accentCoin,
-                maxLines = 1
-            )
-            Text(
-                text = "$claimedCount/$dailyCap",
-                style = PurrmodoroTheme.typography.labelBadge,
-                color = if (isCapReached) colors.textSecondary else colors.textPrimary,
-                maxLines = 1
-            )
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { translationY = pressOffsetPxState.value }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "★",
+                    style = PurrmodoroTheme.typography.labelBadge,
+                    color = if (isCapReached) colors.textSecondary else colors.accentCoin,
+                    maxLines = 1
+                )
+                Text(
+                    text = "$claimedCount/$dailyCap",
+                    style = PurrmodoroTheme.typography.labelBadge,
+                    color = if (isCapReached) colors.textSecondary else colors.textPrimary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -618,7 +626,7 @@ private fun TasksNewTaskFab(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "+ NEW TASK",
+            text = "+",
             style = PurrmodoroTheme.typography.buttonLabel,
             color = colors.onPrimary,
             maxLines = 1,

@@ -1,10 +1,13 @@
 package com.purrmodoro.app.feature.tasks.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +35,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -370,10 +376,27 @@ internal fun CompactTaskActionButton(
     modifier: Modifier = Modifier
 ) {
     val colors = PurrmodoroTheme.colors
+    val ledgeHeight = 3.dp
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val targetPressPx = with(LocalDensity.current) {
+        if (isPressed) (ledgeHeight - 1.dp).toPx() else 0f
+    }
+    val pressOffsetPxState = animateFloatAsState(
+        targetValue = targetPressPx,
+        animationSpec = tween(durationMillis = 60),
+        label = "CompactTaskActionPressOffset"
+    )
+
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -384,16 +407,20 @@ internal fun CompactTaskActionButton(
                     borderColor = colors.inkBorder,
                     ledgeColor = colors.surfaceLedge,
                     borderWidth = 1.5.dp,
-                    ledgeHeight = 3.dp
+                    ledgeHeight = ledgeHeight,
+                    pressOffsetPx = { pressOffsetPxState.value }
                 )
-                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 11.dp),
+                .padding(bottom = ledgeHeight),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = label,
                 style = PurrmodoroTheme.typography.labelBadge,
                 color = contentColor,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier
+                    .graphicsLayer { translationY = pressOffsetPxState.value }
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }
     }
