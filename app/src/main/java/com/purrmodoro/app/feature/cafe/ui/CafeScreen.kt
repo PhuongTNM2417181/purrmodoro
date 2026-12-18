@@ -104,7 +104,8 @@ fun CafeScreen(
     onEvent: (CafeUiEvent) -> Unit,
     onNavigateToStats: () -> Unit,
     onStartFocus: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    renderSharedModals: Boolean = true
 ) {
     LaunchedEffect(Unit) {
         onEvent(CafeUiEvent.OnEnterCafe)
@@ -228,7 +229,7 @@ fun CafeScreen(
         }
     }
 
-    if (uiState.isDrawerOpen) {
+    if (renderSharedModals && uiState.isDrawerOpen) {
         UnifiedCafeDrawer(
             uiState = uiState,
             onEvent = onEvent,
@@ -236,7 +237,7 @@ fun CafeScreen(
         )
     }
 
-    if (uiState.isHealthModalOpen) {
+    if (renderSharedModals && uiState.isHealthModalOpen) {
         CatHealthModal(
             uiState = uiState,
             onEvent = onEvent,

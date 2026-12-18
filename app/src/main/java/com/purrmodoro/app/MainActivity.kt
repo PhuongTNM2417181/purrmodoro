@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -11,19 +12,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.rememberNavController
 import com.purrmodoro.app.core.navigation.PurrmodoroNavShell
 import com.purrmodoro.app.core.navigation.PurrmodoroRoute
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.feature.cafe.ui.CafeScreen
+import com.purrmodoro.app.feature.cafe.ui.CatHealthModal
+import com.purrmodoro.app.feature.cafe.ui.UnifiedCafeDrawer
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeTimerSnapshot
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeViewModel
 import com.purrmodoro.app.feature.tasks.ui.TasksScreen
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEffect
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -106,13 +109,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val onOpenCafeShop: () -> Unit = {
-                    navController.navigate(PurrmodoroRoute.Cafe.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
                     cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
                 }
 
@@ -139,11 +135,45 @@ class MainActivity : ComponentActivity() {
                             uiState = cafeUiState,
                             onEvent = cafeViewModel::onEvent,
                             onNavigateToStats = onNavigateToStats,
-                            onStartFocus = onStartFocus
+                            onStartFocus = onStartFocus,
+                            renderSharedModals = false
                         )
                     }
                 )
+
+                // Hoisted Cafe Drawer & Health Modal so CoinBadge opens Shop over ANY active tab
+                CafeGlobalModalsHost(cafeViewModel = cafeViewModel)
             }
         }
+    }
+}
+
+private const val GLOBAL_CAFE_FEEDBACK_DISMISS_MS = 2_500L
+
+@Composable
+private fun CafeGlobalModalsHost(cafeViewModel: CafeViewModel) {
+    val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(cafeUiState.feedbackMessage, cafeUiState.isDrawerOpen, cafeUiState.isHealthModalOpen) {
+        if (cafeUiState.feedbackMessage != null && (cafeUiState.isDrawerOpen || cafeUiState.isHealthModalOpen)) {
+            delay(GLOBAL_CAFE_FEEDBACK_DISMISS_MS)
+            cafeViewModel.onEvent(CafeUiEvent.OnConsumeFeedbackMessage)
+        }
+    }
+
+    if (cafeUiState.isDrawerOpen) {
+        UnifiedCafeDrawer(
+            uiState = cafeUiState,
+            onEvent = cafeViewModel::onEvent,
+            onDismiss = { cafeViewModel.onEvent(CafeUiEvent.OnDismissDrawer) }
+        )
+    }
+
+    if (cafeUiState.isHealthModalOpen) {
+        CatHealthModal(
+            uiState = cafeUiState,
+            onEvent = cafeViewModel::onEvent,
+            onDismiss = { cafeViewModel.onEvent(CafeUiEvent.OnDismissHealthModal) }
+        )
     }
 }
