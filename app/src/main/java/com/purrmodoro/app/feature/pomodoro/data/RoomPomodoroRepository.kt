@@ -9,6 +9,7 @@ import com.purrmodoro.app.feature.pomodoro.domain.FocusTaskSummary
 import com.purrmodoro.app.feature.pomodoro.domain.PomodoroRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 
 /**
  * Room-backed [PomodoroRepository] for task summary observation and FocusSession persistence.
@@ -67,5 +68,15 @@ class RoomPomodoroRepository(
                 fishCoinsEarned = record.fishCoinsEarned
             )
         )
+    }
+
+    override suspend fun addTaskFocusedMinutes(taskId: Long, minutes: Int) {
+        if (minutes > 0) {
+            taskDao.addFocusedMinutes(taskId, minutes)
+        }
+    }
+
+    override suspend fun getCompletedFocusDates(): List<String> {
+        return focusSessionDao.observeCompletedFocusSessions().first().map { it.localDate }
     }
 }

@@ -6,6 +6,7 @@ import com.purrmodoro.app.domain.model.CatRarity
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.SessionMode
 import com.purrmodoro.app.feature.pomodoro.domain.FocusTaskSummary
+import com.purrmodoro.app.feature.pomodoro.domain.GachaOutcome
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStatus
 
 data class CompanionCatOption(
@@ -25,6 +26,14 @@ data class BaitChipUi(
     val ownedQuantity: Int,
     val isSelected: Boolean,
     val isEnabled: Boolean
+)
+
+data class SessionCompleteState(
+    val plannedMinutes: Int,
+    val coinsEarned: Int,
+    val gachaOutcome: GachaOutcome,
+    val isSoloRecoveryMode: Boolean,
+    val linkedTaskTitle: String? = null
 )
 
 data class FocusSessionUiState(
@@ -51,6 +60,7 @@ data class FocusSessionUiState(
     val isCompanionPickerOpen: Boolean = false,
     val isGiveUpDialogOpen: Boolean = false,
     val giveUpWarningWillBecomeSick: Boolean = false,
+    val completionModal: SessionCompleteState? = null,
     val canStartSession: Boolean = true
 )
 
@@ -74,5 +84,7 @@ sealed interface FocusSessionEvent {
     data object OnConfirmGiveUp : FocusSessionEvent
     data object OnSkipBreak : FocusSessionEvent
     data object OnClaimExpiredRewards : FocusSessionEvent
+    data object OnDismissCompletionModal : FocusSessionEvent
+    data class OnScreenVisibilityChanged(val isVisible: Boolean) : FocusSessionEvent
     data object OnConsumeNotice : FocusSessionEvent
 }

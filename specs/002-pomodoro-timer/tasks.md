@@ -38,9 +38,9 @@
 **Goal**: Reward payout, Gacha modal, Room persistence, and cross-tab active-timer return path.  
 **Independent Test**: Complete a `FOCUS` session (live `00:00` and via `"Claim Rewards"` banner); verify Room `FocusSession`, `Task.total_focused_minutes`, `SessionCompleteModal` (New Cat / Duplicate / No Drop / Solo Recovery `0%` Gacha), and `NavGraph.kt` pill + Mini Timer Bar.
 
-- [ ] **T013** Wire `CoinRewardCalculator` (`1 Fish Coin / min` in Solo Recovery) + `GachaEngine` (disabled / `0%` in Solo Recovery) on `FOCUS` completion (live `00:00` or `"Claim Rewards"` tap), save `FocusSession(COMPLETED)` to Room (`local_date` via `kotlinx-datetime`), and increment `Task.total_focused_minutes` if `linkedTaskId != null`.
-- [ ] **T014** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/SessionCompleteModal.kt` handling all 3 Gacha outcomes — New Cat (`NEW!`), Duplicate Cat (`0` coin refund), No Drop — plus Solo Recovery coin-only summary.
-- [ ] **T015** Wire live timer state & real `Wallet` balance into `app/src/main/java/com/purrmodoro/app/core/navigation/NavGraph.kt` (`FOCUSING · MM:SS` / `BREAK · MM:SS` / `PAUSED · MM:SS` pill on `Cafe` and Mini Timer Bar on `Tasks` / `Stats`, preserving active `linkedTaskId` on return).
+- [X] **T013** Wire `CoinRewardCalculator` (`1 Fish Coin / min` in Solo Recovery) + `GachaEngine` (disabled / `0%` in Solo Recovery) on `FOCUS` completion (live `00:00` or `"Claim Rewards"` tap), save `FocusSession(COMPLETED)` to Room (`local_date` via `kotlinx-datetime`), and increment `Task.total_focused_minutes` if `linkedTaskId != null`.
+- [X] **T014** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/SessionCompleteModal.kt` handling all 3 Gacha outcomes — New Cat (`NEW!`), Duplicate Cat (`0` coin refund), No Drop — plus Solo Recovery coin-only summary.
+- [X] **T015** Wire live timer state & real `Wallet` balance into `app/src/main/java/com/purrmodoro/app/core/navigation/NavGraph.kt` (`FOCUSING · MM:SS` / `BREAK · MM:SS` / `PAUSED · MM:SS` pill on `Cafe` and Mini Timer Bar on `Tasks` / `Stats`, preserving active `linkedTaskId` on return).
 
 ---
 

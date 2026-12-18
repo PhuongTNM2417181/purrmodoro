@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
 import com.purrmodoro.app.core.ui.components.CatHpBar
@@ -72,8 +73,16 @@ fun FocusSessionScreen(
     uiState: FocusSessionUiState,
     onEvent: (FocusSessionEvent) -> Unit,
     onOpenCafeForCure: (openBag: Boolean) -> Unit,
+    onBackToCafe: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    LifecycleStartEffect(Unit) {
+        onEvent(FocusSessionEvent.OnScreenVisibilityChanged(true))
+        onStopOrDispose {
+            onEvent(FocusSessionEvent.OnScreenVisibilityChanged(false))
+        }
+    }
+
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val isIdle = uiState.timerStatus == TimerStatus.IDLE
@@ -197,6 +206,18 @@ fun FocusSessionScreen(
             willBecomeSick = uiState.giveUpWarningWillBecomeSick,
             onDismiss = { onEvent(FocusSessionEvent.OnDismissGiveUpDialog) },
             onConfirm = { onEvent(FocusSessionEvent.OnConfirmGiveUp) }
+        )
+    }
+
+    val completionModal = uiState.completionModal
+    if (completionModal != null) {
+        SessionCompleteModal(
+            state = completionModal,
+            onDismiss = { onEvent(FocusSessionEvent.OnDismissCompletionModal) },
+            onBackToCafe = {
+                onEvent(FocusSessionEvent.OnDismissCompletionModal)
+                onBackToCafe()
+            }
         )
     }
 }

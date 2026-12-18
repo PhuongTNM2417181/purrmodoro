@@ -1,11 +1,13 @@
 package com.purrmodoro.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -13,14 +15,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.rememberNavController
+import com.purrmodoro.app.core.navigation.ActiveTimerBannerState
+import com.purrmodoro.app.core.navigation.ActiveTimerStatus
 import com.purrmodoro.app.core.navigation.PurrmodoroNavShell
 import com.purrmodoro.app.core.navigation.PurrmodoroRoute
+import com.purrmodoro.app.core.platform.android.TimerForegroundService
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
+import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.feature.cafe.ui.CafeScreen
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeDrawerTab
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeTimerSnapshot
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeViewModel
+import com.purrmodoro.app.feature.pomodoro.domain.TimerStatus
 import com.purrmodoro.app.feature.pomodoro.ui.FocusSessionScreen
 import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionEvent
 import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionViewModel
@@ -30,15 +37,22 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
+
+    private val pendingOpenFocusCounter = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        consumeOpenFocusExtra(intent)
 
         val appContainer = (application as PurrmodoroApp).container
 
         setContent {
             PurrmodoroTheme {
                 val navController = rememberNavController()
+                val walletBalance by appContainer.economyRepository
+                    .observeWalletBalance()
+                    .collectAsStateWithLifecycle(initialValue = EconomyConfig.STARTER_FISH_COINS)
                 val cafeViewModelFactory = remember(appContainer) {
                     object : ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")
@@ -84,6 +98,9 @@ class MainActivity : ComponentActivity() {
                                     economyRepository = appContainer.economyRepository,
                                     pomodoroRepository = appContainer.pomodoroRepository,
                                     companionEligibilityPolicy = appContainer.companionEligibilityPolicy,
+                                    coinRewardCalculator = appContainer.coinRewardCalculator,
+                                    gachaEngine = appContainer.gachaEngine,
+                                    debugGachaOverrideHolder = appContainer.debugGachaOverrideHolder,
                                     clockProvider = appContainer.clockProvider,
                                     localDateProvider = { epochMs ->
                                         Instant.ofEpochMilli(epochMs)
@@ -100,9 +117,40 @@ class MainActivity : ComponentActivity() {
                 val focusSessionViewModel: FocusSessionViewModel = viewModel(factory = focusViewModelFactory)
                 val focusUiState by focusSessionViewModel.uiState.collectAsStateWithLifecycle()
 
+                LaunchedEffect(pendingOpenFocusCounter.intValue) {
+                    if (pendingOpenFocusCounter.intValue > 0) {
+                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute()) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
+
+                val activeTimerBanner = when (focusUiState.timerStatus) {
+                    TimerStatus.RUNNING -> ActiveTimerBannerState(
+                        status = ActiveTimerStatus.RUNNING,
+                        sessionMode = focusUiState.sessionMode,
+                        formattedRemaining = focusUiState.formattedRemaining,
+                        isExpiredPendingClaim = focusUiState.isExpiredPendingClaim,
+                        progressFraction = focusUiState.progressFraction,
+                        linkedTaskTitle = focusUiState.linkedTask?.title
+                    )
+
+                    TimerStatus.PAUSED -> ActiveTimerBannerState(
+                        status = ActiveTimerStatus.PAUSED,
+                        sessionMode = focusUiState.sessionMode,
+                        formattedRemaining = focusUiState.formattedRemaining,
+                        isExpiredPendingClaim = false,
+                        progressFraction = focusUiState.progressFraction,
+                        linkedTaskTitle = focusUiState.linkedTask?.title
+                    )
+
+                    TimerStatus.IDLE -> null
+                }
+
                 PurrmodoroNavShell(
                     navController = navController,
-                    coinBalance = cafeUiState.walletBalance,
+                    coinBalance = walletBalance,
+                    activeTimerBanner = activeTimerBanner,
                     onCoinClick = {
                         navController.navigate(PurrmodoroRoute.Cafe.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -136,11 +184,25 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
                                 }
-                            }
+                            },
+                            onBackToCafe = onBackToCafe
                         )
                     }
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeOpenFocusExtra(intent)
+    }
+
+    private fun consumeOpenFocusExtra(intent: Intent?) {
+        if (intent?.getBooleanExtra(TimerForegroundService.EXTRA_OPEN_FOCUS_SESSION, false) == true) {
+            pendingOpenFocusCounter.intValue += 1
+            intent.removeExtra(TimerForegroundService.EXTRA_OPEN_FOCUS_SESSION)
         }
     }
 }
