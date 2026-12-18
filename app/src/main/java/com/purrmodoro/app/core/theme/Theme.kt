@@ -56,68 +56,67 @@ object PurrmodoroTheme {
         get() = LocalPurrmodoroSpacing.current
 }
 
+private val DefaultPurrmodoroShapes = PurrmodoroShapes()
+private val DefaultPurrmodoroSpacing = PurrmodoroSpacing()
+private val DefaultMaterialShapes = Shapes(
+    small = DefaultPurrmodoroShapes.small,
+    medium = DefaultPurrmodoroShapes.medium,
+    large = DefaultPurrmodoroShapes.large
+)
+private val DefaultMaterialTypography = DefaultPurrmodoroTypography.toMaterialTypography()
+
+private val LightMaterialColorScheme = lightColorScheme(
+    primary = LightPurrmodoroColors.primary,
+    onPrimary = LightPurrmodoroColors.onPrimary,
+    secondary = LightPurrmodoroColors.secondary,
+    tertiary = LightPurrmodoroColors.accentCoin,
+    onTertiary = LightPurrmodoroColors.onAccent,
+    background = LightPurrmodoroColors.background,
+    onBackground = LightPurrmodoroColors.textPrimary,
+    surface = LightPurrmodoroColors.surface,
+    onSurface = LightPurrmodoroColors.textPrimary,
+    surfaceVariant = LightPurrmodoroColors.surfaceSubtle,
+    onSurfaceVariant = LightPurrmodoroColors.textSecondary,
+    outline = LightPurrmodoroColors.border,
+    error = LightPurrmodoroColors.errorSick,
+    scrim = LightPurrmodoroColors.scrim
+)
+
+private val DarkMaterialColorScheme = darkColorScheme(
+    primary = DarkPurrmodoroColors.primary,
+    onPrimary = DarkPurrmodoroColors.onPrimary,
+    secondary = DarkPurrmodoroColors.secondary,
+    tertiary = DarkPurrmodoroColors.accentCoin,
+    onTertiary = DarkPurrmodoroColors.onAccent,
+    background = DarkPurrmodoroColors.background,
+    onBackground = DarkPurrmodoroColors.textPrimary,
+    surface = DarkPurrmodoroColors.surface,
+    onSurface = DarkPurrmodoroColors.textPrimary,
+    surfaceVariant = DarkPurrmodoroColors.surfaceSubtle,
+    onSurfaceVariant = DarkPurrmodoroColors.textSecondary,
+    outline = DarkPurrmodoroColors.border,
+    error = DarkPurrmodoroColors.errorSick,
+    scrim = DarkPurrmodoroColors.scrim
+)
+
 @Composable
 fun PurrmodoroTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val colors = if (darkTheme) DarkPurrmodoroColors else LightPurrmodoroColors
-    val typography = DefaultPurrmodoroTypography
-    val shapes = PurrmodoroShapes()
-    val spacing = PurrmodoroSpacing()
-
-    val materialColorScheme = if (darkTheme) {
-        darkColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            secondary = colors.secondary,
-            tertiary = colors.accentCoin,
-            onTertiary = colors.onAccent,
-            background = colors.background,
-            onBackground = colors.textPrimary,
-            surface = colors.surface,
-            onSurface = colors.textPrimary,
-            surfaceVariant = colors.surfaceSubtle,
-            onSurfaceVariant = colors.textSecondary,
-            outline = colors.border,
-            error = colors.errorSick,
-            scrim = colors.scrim
-        )
-    } else {
-        lightColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            secondary = colors.secondary,
-            tertiary = colors.accentCoin,
-            onTertiary = colors.onAccent,
-            background = colors.background,
-            onBackground = colors.textPrimary,
-            surface = colors.surface,
-            onSurface = colors.textPrimary,
-            surfaceVariant = colors.surfaceSubtle,
-            onSurfaceVariant = colors.textSecondary,
-            outline = colors.border,
-            error = colors.errorSick,
-            scrim = colors.scrim
-        )
-    }
-
-    val materialShapes = Shapes(
-        small = shapes.small,
-        medium = shapes.medium,
-        large = shapes.large
-    )
+    val materialColorScheme = if (darkTheme) DarkMaterialColorScheme else LightMaterialColorScheme
 
     CompositionLocalProvider(
         LocalPurrmodoroColors provides colors,
-        LocalPurrmodoroTypography provides typography,
-        LocalPurrmodoroShapes provides shapes,
-        LocalPurrmodoroSpacing provides spacing
+        LocalPurrmodoroTypography provides DefaultPurrmodoroTypography,
+        LocalPurrmodoroShapes provides DefaultPurrmodoroShapes,
+        LocalPurrmodoroSpacing provides DefaultPurrmodoroSpacing
     ) {
         MaterialTheme(
             colorScheme = materialColorScheme,
-            typography = typography.toMaterialTypography(),
-            shapes = materialShapes,
+            typography = DefaultMaterialTypography,
+            shapes = DefaultMaterialShapes,
             content = content
         )
     }
