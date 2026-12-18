@@ -10,12 +10,12 @@
 **Goal**: Reliable background countdown, pure-Kotlin state machine, and process-death recovery.  
 **Independent Test**: `.\gradlew.bat testDebugUnitTest` passes `TimerStateMachineTest`; foreground notification updates across backgrounding and pause/resume.
 
-- [ ] **T001** Create `app/src/main/java/com/purrmodoro/app/core/platform/BackgroundTimerDriver.kt` interface (`start`, `pause`, `resume`, `stop`).
-- [ ] **T002** Declare `TimerForegroundService` (`foregroundServiceType="specialUse"` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`) and `POST_NOTIFICATIONS` permission in `app/src/main/AndroidManifest.xml`.
-- [ ] **T003** Implement `app/src/main/java/com/purrmodoro/app/core/platform/android/TimerForegroundService.kt` with live countdown notification (`RUNNING` / `PAUSED`) and `AndroidBackgroundTimerDriver`.
-- [ ] **T004** Implement `app/src/main/java/com/purrmodoro/app/feature/pomodoro/domain/TimerStateMachine.kt` (pure Kotlin: `IDLE`/`RUNNING`/`PAUSED`, single-session invariant, `endEpochMs` via `ClockProvider`, active-elapsed `15s` Grace Period excluding `PAUSED` time, and expired-`endEpochMs` detection on reopen).
-- [ ] **T005** Wire `TimerStateMachine` persistence & process-death recovery with `UserPrefsDataStore` (including `"Session Finished"` pending-claim state when `nowEpochMs >= endEpochMs` on reopen), and register `BackgroundTimerDriver` and `TimerStateMachine` in `app/src/main/java/com/purrmodoro/app/core/di/AppContainer.kt`.
-- [ ] **T006** Write `app/src/test/java/com/purrmodoro/app/TimerStateMachineTest.kt` covering state transitions, single-session rule, active-elapsed Grace Period (`<= 15s` vs `> 15s` across pauses), and `ClockProvider` recovery (both in-progress and expired `endEpochMs`).
+- [X] **T001** Create `app/src/main/java/com/purrmodoro/app/core/platform/BackgroundTimerDriver.kt` interface (`start`, `pause`, `resume`, `stop`).
+- [X] **T002** Declare `TimerForegroundService` (`foregroundServiceType="specialUse"` + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`) and `POST_NOTIFICATIONS` permission in `app/src/main/AndroidManifest.xml`.
+- [X] **T003** Implement `app/src/main/java/com/purrmodoro/app/core/platform/android/TimerForegroundService.kt` with live countdown notification (`RUNNING` / `PAUSED`) and `AndroidBackgroundTimerDriver`.
+- [X] **T004** Implement `app/src/main/java/com/purrmodoro/app/feature/pomodoro/domain/TimerStateMachine.kt` (pure Kotlin: `IDLE`/`RUNNING`/`PAUSED`, single-session invariant, `endEpochMs` via `ClockProvider`, active-elapsed `15s` Grace Period excluding `PAUSED` time, and expired-`endEpochMs` detection on reopen).
+- [X] **T005** Wire `TimerStateMachine` persistence & process-death recovery with `UserPrefsDataStore` (including `"Session Finished"` pending-claim state when `nowEpochMs >= endEpochMs` on reopen), and register `BackgroundTimerDriver` and `TimerStateMachine` in `app/src/main/java/com/purrmodoro/app/core/di/AppContainer.kt`.
+- [X] **T006** Write `app/src/test/java/com/purrmodoro/app/TimerStateMachineTest.kt` covering state transitions, single-session rule, active-elapsed Grace Period (`<= 15s` vs `> 15s` across pauses), and `ClockProvider` recovery (both in-progress and expired `endEpochMs`).
 
 ---
 
