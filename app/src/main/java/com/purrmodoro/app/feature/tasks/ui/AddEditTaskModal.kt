@@ -1,10 +1,14 @@
 package com.purrmodoro.app.feature.tasks.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -337,11 +343,26 @@ fun AddEditTaskModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (editingTask != null) {
+                        val deleteLedgeHeight = 4.dp
+                        val deleteInteractionSource = remember { MutableInteractionSource() }
+                        val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
+                        val deleteTargetPressPx = with(LocalDensity.current) {
+                            if (isDeletePressed) (deleteLedgeHeight - 1.dp).toPx() else 0f
+                        }
+                        val deletePressOffsetPxState = animateFloatAsState(
+                            targetValue = deleteTargetPressPx,
+                            animationSpec = tween(durationMillis = 60),
+                            label = "DeleteTaskButtonPressOffset"
+                        )
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .semantics { contentDescription = "Delete task" }
-                                .clickable(role = Role.Button) {
+                                .clickable(
+                                    interactionSource = deleteInteractionSource,
+                                    indication = null,
+                                    role = Role.Button
+                                ) {
                                     onEvent(TasksUiEvent.RequestDeleteTask(editingTask))
                                 },
                             contentAlignment = Alignment.Center
@@ -354,12 +375,20 @@ fun AddEditTaskModal(
                                         borderColor = colors.inkBorder,
                                         ledgeColor = colors.surfaceLedge,
                                         borderWidth = 2.dp,
-                                        ledgeHeight = 4.dp
+                                        ledgeHeight = deleteLedgeHeight,
+                                        pressOffsetPx = { deletePressOffsetPxState.value }
                                     )
-                                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp),
+                                    .padding(bottom = deleteLedgeHeight),
                                 contentAlignment = Alignment.Center
                             ) {
-                                TrashIcon(size = 18.dp, tint = colors.onPrimary)
+                                Box(
+                                    modifier = Modifier
+                                        .graphicsLayer { translationY = deletePressOffsetPxState.value }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    TrashIcon(size = 18.dp, tint = colors.onPrimary)
+                                }
                             }
                         }
                     }
