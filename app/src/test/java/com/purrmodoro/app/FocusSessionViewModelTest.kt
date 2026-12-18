@@ -1,0 +1,416 @@
+package com.purrmodoro.app
+
+import com.purrmodoro.app.core.platform.BackgroundTimerDriver
+import com.purrmodoro.app.core.platform.ClockProvider
+import com.purrmodoro.app.data.local.datastore.TimerPersistedState
+import com.purrmodoro.app.data.local.datastore.TimerPreferences
+import com.purrmodoro.app.domain.economy.CompanionEligibilityPolicy
+import com.purrmodoro.app.domain.model.BaitTier
+import com.purrmodoro.app.domain.model.CafeSlot
+import com.purrmodoro.app.domain.model.CatCatalog
+import com.purrmodoro.app.domain.model.CatHealthStatus
+import com.purrmodoro.app.domain.model.EconomyConfig
+import com.purrmodoro.app.domain.model.OwnedCat
+import com.purrmodoro.app.domain.model.SessionMode
+import com.purrmodoro.app.domain.model.SessionOutcomeStatus
+import com.purrmodoro.app.domain.model.StoreItemType
+import com.purrmodoro.app.domain.model.StoreItemWithInventory
+import com.purrmodoro.app.domain.repository.CafeMutationResult
+import com.purrmodoro.app.domain.repository.CafeRepository
+import com.purrmodoro.app.domain.repository.EconomyMutationResult
+import com.purrmodoro.app.domain.repository.EconomyRepository
+import com.purrmodoro.app.feature.pomodoro.domain.FocusSessionRecord
+import com.purrmodoro.app.feature.pomodoro.domain.FocusTaskSummary
+import com.purrmodoro.app.feature.pomodoro.domain.PomodoroRepository
+import com.purrmodoro.app.feature.pomodoro.domain.TimerSessionManager
+import com.purrmodoro.app.feature.pomodoro.domain.TimerStateMachine
+import com.purrmodoro.app.feature.pomodoro.domain.TimerStateStore
+import com.purrmodoro.app.feature.pomodoro.domain.TimerStatus
+import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionEvent
+import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FocusSessionViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private class FakeClock(var now: Long = 1_000_000L) : ClockProvider {
+        override fun nowEpochMs(): Long = now
+    }
+
+    private class FakeTimerStateStore(
+        initialState: TimerPersistedState = TimerPersistedState()
+    ) : TimerStateStore {
+        private val stateFlow = MutableStateFlow(initialState)
+        private val prefsFlow = MutableStateFlow(TimerPreferences())
+
+        override val timerState: Flow<TimerPersistedState> = stateFlow
+        override val timerPreferences: Flow<TimerPreferences> = prefsFlow
+
+        override suspend fun saveTimerState(state: TimerPersistedState) {
+            stateFlow.value = state
+        }
+
+        override suspend fun clearTimerState() {
+            stateFlow.value = stateFlow.value.copy(
+                timerStatus = TimerStatus.IDLE.name,
+                pausedRemainingMs = 0L,
+                endEpochMs = null,
+                startedEpochMs = null,
+                linkedTaskId = null,
+                consumedBaitItemId = null
+            )
+        }
+
+        override suspend fun setDefaultFocusMinutes(minutes: Int) {
+            prefsFlow.value = prefsFlow.value.copy(defaultFocusMinutes = minutes)
+        }
+
+        override suspend fun setDefaultBreakMinutes(minutes: Int) {
+            prefsFlow.value = prefsFlow.value.copy(defaultBreakMinutes = minutes)
+        }
+    }
+
+    private class FakeBackgroundDriver : BackgroundTimerDriver {
+        override fun start(endEpochMs: Long, sessionMode: String, taskTitle: String?) = Unit
+        override fun pause(remainingMs: Long, sessionMode: String, taskTitle: String?) = Unit
+        override fun resume(endEpochMs: Long, sessionMode: String, taskTitle: String?) = Unit
+        override fun stop() = Unit
+    }
+
+    private class FakeCafeRepo(initialCats: List<OwnedCat>) : CafeRepository {
+        val catsFlow = MutableStateFlow(initialCats)
+        val penaltyCalls = mutableListOf<Long>()
+
+        override fun observeCafeSlots(): Flow<List<CafeSlot>> = MutableStateFlow(emptyList())
+        override fun observeOwnedCats(): Flow<List<OwnedCat>> = catsFlow
+        override suspend fun getOwnedCats(): List<OwnedCat> = catsFlow.value
+        override suspend fun randomizeHealthySlotPoses() = Unit
+        override suspend fun placeOrSwapCat(slotNumber: Int, ownedCatId: Long) = CafeMutationResult.Success
+        override suspend fun removeCatFromSlot(slotNumber: Int) = CafeMutationResult.Success
+        override suspend fun cureOrHealCat(ownedCatId: Long) = CafeMutationResult.Success
+
+        override suspend fun applyGiveUpPenalty(ownedCatId: Long): OwnedCat? {
+            penaltyCalls.add(ownedCatId)
+            val updated = catsFlow.value.map { cat ->
+                if (cat.ownedCatId == ownedCatId) {
+                    val nextHp = (cat.healthPoint - EconomyConfig.GIVE_UP_HP_PENALTY)
+                        .coerceAtLeast(EconomyConfig.MIN_CAT_HP)
+                    val nextStatus = if (nextHp == 0) CatHealthStatus.SICK else CatHealthStatus.HEALTHY
+                    cat.copy(healthPoint = nextHp, healthStatus = nextStatus)
+                } else {
+                    cat
+                }
+            }
+            catsFlow.value = updated
+            return updated.firstOrNull { it.ownedCatId == ownedCatId }
+        }
+
+        override suspend fun unlockCatIfAbsent(catId: Int, unlockedTimeEpochMs: Long): Boolean = false
+    }
+
+    private class FakeEconomyRepo(
+        initialWallet: Int = EconomyConfig.STARTER_FISH_COINS,
+        catFoodQty: Int = 0,
+        normalBaitQty: Int = 2,
+        premiumBaitQty: Int = 1
+    ) : EconomyRepository {
+        val walletFlow = MutableStateFlow(initialWallet)
+        val inventoryFlow = MutableStateFlow(
+            listOf(
+                StoreItemWithInventory(1, 1L, "Cat Food", StoreItemType.CAT_FOOD, EconomyConfig.PRICE_CAT_FOOD, "Heal", catFoodQty),
+                StoreItemWithInventory(2, 2L, "Normal Bait", StoreItemType.NORMAL_BAIT, EconomyConfig.PRICE_NORMAL_BAIT, "Normal", normalBaitQty),
+                StoreItemWithInventory(3, 3L, "Premium Bait", StoreItemType.PREMIUM_BAIT, EconomyConfig.PRICE_PREMIUM_BAIT, "Premium", premiumBaitQty)
+            )
+        )
+
+        override fun observeWalletBalance(): Flow<Int> = walletFlow
+        override fun observeStoreInventory(): Flow<List<StoreItemWithInventory>> = inventoryFlow
+        override suspend fun getWalletBalance(): Int = walletFlow.value
+        override suspend fun buyItem(storeItemId: Int) = EconomyMutationResult.Success
+        override suspend fun creditFocusCoins(amount: Int) = EconomyMutationResult.Success
+        override suspend fun debugGrantCoins(amount: Int) = Unit
+
+        override suspend fun reserveBait(inventoryItemId: Long): EconomyMutationResult {
+            val target = inventoryFlow.value.firstOrNull { it.inventoryItemId == inventoryItemId }
+                ?: return EconomyMutationResult.Rejected("Missing item")
+            if (target.ownedQuantity <= 0) return EconomyMutationResult.Rejected("Out of stock")
+            inventoryFlow.value = inventoryFlow.value.map {
+                if (it.inventoryItemId == inventoryItemId) it.copy(ownedQuantity = it.ownedQuantity - 1) else it
+            }
+            return EconomyMutationResult.Success
+        }
+
+        override suspend fun refundBait(inventoryItemId: Long): EconomyMutationResult {
+            inventoryFlow.value = inventoryFlow.value.map {
+                if (it.inventoryItemId == inventoryItemId) it.copy(ownedQuantity = it.ownedQuantity + 1) else it
+            }
+            return EconomyMutationResult.Success
+        }
+
+        fun quantityOf(type: StoreItemType): Int =
+            inventoryFlow.value.first { it.type == type }.ownedQuantity
+    }
+
+    private class FakePomodoroRepo(tasks: List<FocusTaskSummary> = emptyList()) : PomodoroRepository {
+        private val tasksFlow = MutableStateFlow(tasks.associateBy { it.taskId })
+        val recordedSessions = mutableListOf<FocusSessionRecord>()
+
+        override fun observeTaskSummary(taskId: Long): Flow<FocusTaskSummary?> =
+            tasksFlow.map { it[taskId] }
+
+        override suspend fun getTaskSummary(taskId: Long): FocusTaskSummary? =
+            tasksFlow.value[taskId]
+
+        override suspend fun recordSession(record: FocusSessionRecord): Long {
+            recordedSessions.add(record)
+            return recordedSessions.size.toLong()
+        }
+    }
+
+    private fun healthyCat(id: Long = 1L, hp: Int = 100): OwnedCat = OwnedCat(
+        ownedCatId = id,
+        catId = 1,
+        species = CatCatalog.getById(1)!!,
+        healthStatus = CatHealthStatus.HEALTHY,
+        healthPoint = hp,
+        unlockedTimeEpochMs = 1_000L
+    )
+
+    private fun sickCat(id: Long = 1L): OwnedCat = OwnedCat(
+        ownedCatId = id,
+        catId = 1,
+        species = CatCatalog.getById(1)!!,
+        healthStatus = CatHealthStatus.SICK,
+        healthPoint = 0,
+        unlockedTimeEpochMs = 1_000L
+    )
+
+    private fun createViewModel(
+        clock: FakeClock = FakeClock(),
+        store: FakeTimerStateStore = FakeTimerStateStore(),
+        cafeRepo: FakeCafeRepo = FakeCafeRepo(listOf(healthyCat())),
+        economyRepo: FakeEconomyRepo = FakeEconomyRepo(),
+        pomodoroRepo: FakePomodoroRepo = FakePomodoroRepo(
+            listOf(
+                FocusTaskSummary(10L, "Task A", 25, "Study"),
+                FocusTaskSummary(20L, "Task B", 0, "Work")
+            )
+        )
+    ): FocusSessionViewModel {
+        val stateMachine = TimerStateMachine(clock)
+        val manager = TimerSessionManager(stateMachine, store, FakeBackgroundDriver())
+        return FocusSessionViewModel(
+            timerSessionManager = manager,
+            timerStateMachine = stateMachine,
+            cafeRepository = cafeRepo,
+            economyRepository = economyRepo,
+            pomodoroRepository = pomodoroRepo,
+            companionEligibilityPolicy = CompanionEligibilityPolicy(),
+            clockProvider = clock,
+            localDateProvider = { "2026-12-18" }
+        )
+    }
+
+    @Test
+    fun activeSessionTaskSwitchGuardPreservesOriginalTaskAndShowsNotice() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnEnterScreen(10L))
+        runCurrent()
+        assertEquals(10L, vm.uiState.value.linkedTask?.taskId)
+
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+        assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+
+        // Attempting to open FocusSession for Task B while Task A is active preserves Task A
+        vm.onEvent(FocusSessionEvent.OnEnterScreen(20L))
+        runCurrent()
+        assertEquals(10L, vm.uiState.value.linkedTask?.taskId)
+        assertNotNull(vm.uiState.value.activeSessionNotice)
+    }
+
+    @Test
+    fun soloRecoveryModeLocksBaitToNoneAndClearsCompanion() = runTest(testDispatcher) {
+        val cafeRepo = FakeCafeRepo(listOf(sickCat()))
+        val economyRepo = FakeEconomyRepo(initialWallet = 50, catFoodQty = 0, normalBaitQty = 3)
+        val vm = createViewModel(cafeRepo = cafeRepo, economyRepo = economyRepo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isSoloRecoveryMode)
+        assertTrue(vm.uiState.value.canCureImmediately)
+        assertNull(vm.uiState.value.selectedCompanion)
+        assertEquals(BaitTier.NONE, vm.uiState.value.selectedBaitTier)
+        assertFalse(vm.uiState.value.baitChips.first { it.tier == BaitTier.NORMAL_BAIT }.isEnabled)
+
+        vm.onEvent(FocusSessionEvent.OnSelectBait(BaitTier.NORMAL_BAIT))
+        runCurrent()
+        assertEquals(BaitTier.NONE, vm.uiState.value.selectedBaitTier)
+        assertNotNull(vm.uiState.value.activeSessionNotice)
+    }
+
+    @Test
+    fun startReservesBaitAndCancelWithinGraceRefundsWithoutRecordingSession() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 100_000L)
+        val cafeRepo = FakeCafeRepo(listOf(healthyCat(hp = 100)))
+        val economyRepo = FakeEconomyRepo(normalBaitQty = 2)
+        val pomodoroRepo = FakePomodoroRepo()
+        val vm = createViewModel(
+            clock = clock,
+            cafeRepo = cafeRepo,
+            economyRepo = economyRepo,
+            pomodoroRepo = pomodoroRepo
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnSelectBait(BaitTier.NORMAL_BAIT))
+        runCurrent()
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+
+        assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+        assertEquals(1, economyRepo.quantityOf(StoreItemType.NORMAL_BAIT))
+
+        clock.now += 10_000L // 10s <= 15s Grace Period
+        vm.onEvent(FocusSessionEvent.OnCancel)
+        runCurrent()
+
+        assertEquals(TimerStatus.IDLE, vm.uiState.value.timerStatus)
+        assertEquals(2, economyRepo.quantityOf(StoreItemType.NORMAL_BAIT))
+        assertTrue(cafeRepo.penaltyCalls.isEmpty())
+        assertTrue(pomodoroRepo.recordedSessions.isEmpty())
+    }
+
+    @Test
+    fun postGraceGiveUpDeducts20HpDoesNotRefundBaitAndRecordsGivenUp() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 100_000L)
+        val cafeRepo = FakeCafeRepo(listOf(healthyCat(id = 7L, hp = 20)))
+        val economyRepo = FakeEconomyRepo(normalBaitQty = 2)
+        val pomodoroRepo = FakePomodoroRepo()
+        val vm = createViewModel(
+            clock = clock,
+            cafeRepo = cafeRepo,
+            economyRepo = economyRepo,
+            pomodoroRepo = pomodoroRepo
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnSelectBait(BaitTier.NORMAL_BAIT))
+        runCurrent()
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+
+        clock.now += 16_000L // > 15s Grace Period
+        vm.onEvent(FocusSessionEvent.OnRequestGiveUp)
+        runCurrent()
+        assertTrue(vm.uiState.value.isGiveUpDialogOpen)
+        assertTrue(vm.uiState.value.giveUpWarningWillBecomeSick)
+
+        vm.onEvent(FocusSessionEvent.OnConfirmGiveUp)
+        runCurrent()
+
+        assertEquals(TimerStatus.IDLE, vm.uiState.value.timerStatus)
+        assertEquals(1, economyRepo.quantityOf(StoreItemType.NORMAL_BAIT)) // not refunded
+        assertEquals(listOf(7L), cafeRepo.penaltyCalls)
+        assertEquals(1, pomodoroRepo.recordedSessions.size)
+        assertEquals(SessionOutcomeStatus.GIVEN_UP, pomodoroRepo.recordedSessions.first().outcomeStatus)
+        assertEquals(0, pomodoroRepo.recordedSessions.first().fishCoinsEarned)
+        assertNull(pomodoroRepo.recordedSessions.first().catId)
+    }
+
+    @Test
+    fun breakSkipRecordsSkippedWithZeroPenaltyAndZeroCoins() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 50_000L)
+        val cafeRepo = FakeCafeRepo(listOf(healthyCat()))
+        val pomodoroRepo = FakePomodoroRepo()
+        val vm = createViewModel(clock = clock, cafeRepo = cafeRepo, pomodoroRepo = pomodoroRepo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnSelectMode(SessionMode.BREAK))
+        runCurrent()
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+        assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+
+        clock.now += 5_000L
+        vm.onEvent(FocusSessionEvent.OnSkipBreak)
+        runCurrent()
+
+        assertEquals(TimerStatus.IDLE, vm.uiState.value.timerStatus)
+        assertTrue(cafeRepo.penaltyCalls.isEmpty())
+        assertEquals(1, pomodoroRepo.recordedSessions.size)
+        assertEquals(SessionMode.BREAK, pomodoroRepo.recordedSessions.first().mode)
+        assertEquals(SessionOutcomeStatus.SKIPPED, pomodoroRepo.recordedSessions.first().outcomeStatus)
+        assertEquals(0, pomodoroRepo.recordedSessions.first().fishCoinsEarned)
+    }
+
+    @Test
+    fun reopenExpiredSessionShowsPendingClaimUntilClaimTapped() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 2_000_000L)
+        val store = FakeTimerStateStore(
+            TimerPersistedState(
+                timerStatus = TimerStatus.RUNNING.name,
+                sessionMode = SessionMode.FOCUS.name,
+                endEpochMs = 1_900_000L, // already expired before reopen
+                pausedRemainingMs = 0L,
+                plannedDurationSec = 25 * 60,
+                startedEpochMs = 400_000L,
+                selectedCompanionCatId = 1L
+            )
+        )
+        val pomodoroRepo = FakePomodoroRepo()
+        val vm = createViewModel(clock = clock, store = store, pomodoroRepo = pomodoroRepo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+        assertTrue(vm.uiState.value.isExpiredPendingClaim)
+        assertEquals("00:00", vm.uiState.value.formattedRemaining)
+        assertTrue(pomodoroRepo.recordedSessions.isEmpty())
+
+        vm.onEvent(FocusSessionEvent.OnClaimExpiredRewards)
+        runCurrent()
+
+        assertEquals(TimerStatus.IDLE, vm.uiState.value.timerStatus)
+        assertFalse(vm.uiState.value.isExpiredPendingClaim)
+        assertEquals(1, pomodoroRepo.recordedSessions.size)
+        assertEquals(SessionOutcomeStatus.COMPLETED, pomodoroRepo.recordedSessions.first().outcomeStatus)
+    }
+}

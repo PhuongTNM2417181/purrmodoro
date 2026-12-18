@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
@@ -16,11 +17,17 @@ import com.purrmodoro.app.core.navigation.PurrmodoroNavShell
 import com.purrmodoro.app.core.navigation.PurrmodoroRoute
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.feature.cafe.ui.CafeScreen
+import com.purrmodoro.app.feature.cafe.viewmodel.CafeDrawerTab
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeTimerSnapshot
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeViewModel
+import com.purrmodoro.app.feature.pomodoro.ui.FocusSessionScreen
+import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionEvent
+import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionViewModel
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,6 +72,34 @@ class MainActivity : ComponentActivity() {
                 val cafeViewModel: CafeViewModel = viewModel(factory = cafeViewModelFactory)
                 val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
 
+                val focusViewModelFactory = remember(appContainer) {
+                    object : ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                            if (modelClass.isAssignableFrom(FocusSessionViewModel::class.java)) {
+                                return FocusSessionViewModel(
+                                    timerSessionManager = appContainer.timerSessionManager,
+                                    timerStateMachine = appContainer.timerStateMachine,
+                                    cafeRepository = appContainer.cafeRepository,
+                                    economyRepository = appContainer.economyRepository,
+                                    pomodoroRepository = appContainer.pomodoroRepository,
+                                    companionEligibilityPolicy = appContainer.companionEligibilityPolicy,
+                                    clockProvider = appContainer.clockProvider,
+                                    localDateProvider = { epochMs ->
+                                        Instant.ofEpochMilli(epochMs)
+                                            .atZone(ZoneId.systemDefault())
+                                            .toLocalDate()
+                                            .toString()
+                                    }
+                                ) as T
+                            }
+                            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                        }
+                    }
+                }
+                val focusSessionViewModel: FocusSessionViewModel = viewModel(factory = focusViewModelFactory)
+                val focusUiState by focusSessionViewModel.uiState.collectAsStateWithLifecycle()
+
                 PurrmodoroNavShell(
                     navController = navController,
                     coinBalance = cafeUiState.walletBalance,
@@ -84,6 +119,24 @@ class MainActivity : ComponentActivity() {
                             onEvent = cafeViewModel::onEvent,
                             onNavigateToStats = onNavigateToStats,
                             onStartFocus = onStartFocus
+                        )
+                    },
+                    focusSessionContent = { taskId, onBackToCafe ->
+                        LaunchedEffect(taskId) {
+                            focusSessionViewModel.onEvent(FocusSessionEvent.OnEnterScreen(taskId))
+                        }
+                        FocusSessionScreen(
+                            uiState = focusUiState,
+                            onEvent = focusSessionViewModel::onEvent,
+                            onOpenCafeForCure = { openBag ->
+                                onBackToCafe()
+                                if (openBag) {
+                                    cafeViewModel.onEvent(CafeUiEvent.OnOpenMenuDrawer)
+                                    cafeViewModel.onEvent(CafeUiEvent.OnSelectDrawerTab(CafeDrawerTab.BAG))
+                                } else {
+                                    cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
+                                }
+                            }
                         )
                     }
                 )

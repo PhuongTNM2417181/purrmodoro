@@ -15,7 +15,9 @@ import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
 import com.purrmodoro.app.domain.economy.GachaEngine
 import com.purrmodoro.app.domain.repository.CafeRepository
 import com.purrmodoro.app.domain.repository.EconomyRepository
+import com.purrmodoro.app.feature.pomodoro.data.RoomPomodoroRepository
 import com.purrmodoro.app.feature.pomodoro.data.UserPrefsTimerStateStore
+import com.purrmodoro.app.feature.pomodoro.domain.PomodoroRepository
 import com.purrmodoro.app.feature.pomodoro.domain.TimerSessionManager
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStateMachine
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStateStore
@@ -93,6 +95,14 @@ class AppContainer(context: Context) {
             stateMachine = timerStateMachine,
             stateStore = timerStateStore,
             backgroundTimerDriver = backgroundTimerDriver
+        )
+    }
+
+    val pomodoroRepository: PomodoroRepository by lazy {
+        RoomPomodoroRepository(
+            taskDao = taskDao,
+            tagDao = tagDao,
+            focusSessionDao = focusSessionDao
         )
     }
 }

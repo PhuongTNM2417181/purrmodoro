@@ -24,12 +24,12 @@
 **Goal**: Full Focus/Break setup, companion selection, Solo Recovery Focus Mode, Grace Period cancel, and Give Up flow.  
 **Independent Test**: Launch `FocusSession` from `Cafe` and `Tasks`; verify Active Task Banner, task-switch guard, Duration Picker, Companion Picker + Solo Recovery Focus Mode, Bait chips, `15s` active-elapsed `CANCEL`, and post-Grace `Give Up` (`-20 HP` or `0` HP in Solo Recovery).
 
-- [ ] **T007** Create `app/src/main/java/com/purrmodoro/app/feature/pomodoro/viewmodel/FocusSessionUiState.kt` and `FocusSessionViewModel.kt` (single `StateFlow<FocusSessionUiState>`, no `android.*` imports, active-session task-switch guard preserving original `linkedTaskId` with notice, and `"Session Finished"` / `"Claim Rewards"` reopen state).
-- [ ] **T008** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/FocusSessionScreen.kt` with `PurrmodoroTheme` tokens: Active Task Banner (slides down when `taskId != null`), `FOCUS` / `BREAK` mode toggle, `PAUSE`/`RESUME` controls, Solo Recovery cure reminder banner (with Bag/Shop shortcut when affordable), and `"Session Finished"` (`00:00`) + `"Claim Rewards"` banner.
-- [ ] **T009** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/DurationPickerDialog.kt` (Tap-to-Edit: `25–300m` Focus, `5–60m` Break).
-- [ ] **T010** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/CompanionPickerSheet.kt` (require a `HEALTHY` unlocked cat when `>= 1` exists; activate **Solo Recovery Focus Mode** with `selectedCompanionCatId = null` when all owned cats are `SICK` at `0 HP`).
-- [ ] **T011** Wire 3 Bait chips (`None`, `Normal Bait`, `Premium Bait`) with atomic deduction on Focus start, locking Bait to `None` while in Solo Recovery Focus Mode.
-- [ ] **T012** Implement free `CANCEL` within `15s` active-elapsed Grace Period (refund `1` Bait, `0` HP, no `FocusSession` row) and `Give Up` warning Dialog (`-20 HP` on companion cat, or `0` HP in Solo Recovery, no Bait refund) after `15s`.
+- [X] **T007** Create `app/src/main/java/com/purrmodoro/app/feature/pomodoro/viewmodel/FocusSessionUiState.kt` and `FocusSessionViewModel.kt` (single `StateFlow<FocusSessionUiState>`, no `android.*` imports, active-session task-switch guard preserving original `linkedTaskId` with notice, and `"Session Finished"` / `"Claim Rewards"` reopen state).
+- [X] **T008** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/FocusSessionScreen.kt` with `PurrmodoroTheme` tokens: Active Task Banner (slides down when `taskId != null`), `FOCUS` / `BREAK` mode toggle, `PAUSE`/`RESUME` controls, Solo Recovery cure reminder banner (with Bag/Shop shortcut when affordable), and `"Session Finished"` (`00:00`) + `"Claim Rewards"` banner.
+- [X] **T009** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/DurationPickerDialog.kt` (Tap-to-Edit: `25–300m` Focus, `5–60m` Break).
+- [X] **T010** Build `app/src/main/java/com/purrmodoro/app/feature/pomodoro/ui/CompanionPickerSheet.kt` (require a `HEALTHY` unlocked cat when `>= 1` exists; activate **Solo Recovery Focus Mode** with `selectedCompanionCatId = null` when all owned cats are `SICK` at `0 HP`).
+- [X] **T011** Wire 3 Bait chips (`None`, `Normal Bait`, `Premium Bait`) with atomic deduction on Focus start, locking Bait to `None` while in Solo Recovery Focus Mode.
+- [X] **T012** Implement free `CANCEL` within `15s` active-elapsed Grace Period (refund `1` Bait, `0` HP, no `FocusSession` row) and `Give Up` warning Dialog (`-20 HP` on companion cat, or `0` HP in Solo Recovery, no Bait refund) after `15s`.
 
 ---
 
