@@ -173,6 +173,28 @@ fun PurrmodoroNavShell(
     }
 
     val isOnStats = currentDestination?.route == PurrmodoroRoute.Stats.route
+    val isOnFocusSession = currentDestination?.route == PurrmodoroRoute.FocusSession.route
+
+    val navigateToCafe: () -> Unit = {
+        val popped = navController.popBackStack(PurrmodoroRoute.Cafe.route, inclusive = false)
+        if (!popped) {
+            navController.navigate(PurrmodoroRoute.Cafe.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = false
+                }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    val navigateToFocusSession: (Long?) -> Unit = { taskId ->
+        navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId)) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = !isOnFocusSession
+            }
+            launchSingleTop = true
+        }
+    }
 
     Scaffold(
         containerColor = colors.background,
@@ -190,11 +212,7 @@ fun PurrmodoroNavShell(
                     if (activeTimerBanner != null) {
                         MiniTimerBar(
                             banner = activeTimerBanner,
-                            onClick = {
-                                navController.navigate(PurrmodoroRoute.FocusSession.createRoute()) {
-                                    launchSingleTop = true
-                                }
-                            },
+                            onClick = { navigateToFocusSession(null) },
                             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
                         )
                     }
@@ -202,12 +220,16 @@ fun PurrmodoroNavShell(
                 HandheldRetroDock(
                     selectedTab = selectedTab,
                     onSelectTab = { target ->
-                        navController.navigate(target.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                        if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
+                            navigateToCafe()
+                        } else {
+                            navController.navigate(target.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = !isOnFocusSession
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
                         }
                     }
                 )
@@ -239,27 +261,15 @@ fun PurrmodoroNavShell(
                 ) {
                     tasksContent(
                         activeTimerBanner,
-                        { taskId ->
-                            navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId)) {
-                                launchSingleTop = true
-                            }
-                        },
-                        {
-                            navController.navigate(PurrmodoroRoute.FocusSession.createRoute()) {
-                                launchSingleTop = true
-                            }
-                        }
+                        { taskId -> navigateToFocusSession(taskId) },
+                        { navigateToFocusSession(null) }
                     )
                 }
             }
 
             composable(PurrmodoroRoute.Cafe.route) {
                 cafeContent(
-                    {
-                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute()) {
-                            launchSingleTop = true
-                        }
-                    },
+                    { navigateToFocusSession(null) },
                     {
                         navController.navigate(PurrmodoroRoute.Stats.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -297,20 +307,9 @@ fun PurrmodoroNavShell(
                     title = "Focus Session",
                     coinBalance = coinBalance,
                     onCoinClick = onCoinClick,
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = navigateToCafe
                 ) {
-                    focusSessionContent(taskId) {
-                        val popped = navController.popBackStack(PurrmodoroRoute.Cafe.route, inclusive = false)
-                        if (!popped) {
-                            navController.navigate(PurrmodoroRoute.Cafe.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    }
+                    focusSessionContent(taskId, navigateToCafe)
                 }
             }
         }

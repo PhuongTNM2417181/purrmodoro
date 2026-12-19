@@ -119,7 +119,11 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(pendingOpenFocusCounter.intValue) {
                     if (pendingOpenFocusCounter.intValue > 0) {
+                        val isAlreadyOnFocus = navController.currentDestination?.route == PurrmodoroRoute.FocusSession.route
                         navController.navigate(PurrmodoroRoute.FocusSession.createRoute()) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = !isAlreadyOnFocus
+                            }
                             launchSingleTop = true
                         }
                     }
