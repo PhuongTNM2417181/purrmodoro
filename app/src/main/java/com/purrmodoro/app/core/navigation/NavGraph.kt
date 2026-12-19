@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,11 +62,7 @@ import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.components.BackArrowIcon
 import com.purrmodoro.app.core.ui.components.CafeCupIcon
 import com.purrmodoro.app.core.ui.components.CoinBadge
-import com.purrmodoro.app.core.ui.components.FreeFocusTimerBanner
-import com.purrmodoro.app.core.ui.components.InlineTaskTimerPill
 import com.purrmodoro.app.core.ui.components.PurrButton
-import com.purrmodoro.app.core.ui.components.PurrButtonVariant
-import com.purrmodoro.app.core.ui.components.PurrCard
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.SessionMode
 import com.purrmodoro.app.core.ui.components.StatsChartIcon
@@ -134,10 +129,13 @@ fun PurrmodoroNavShell(
         onFocusTask: (Long) -> Unit,
         onReturnToTimer: () -> Unit
     ) -> Unit = { activeTimer, onFocusTask, onReturnToTimer ->
-        TasksPlaceholderScreen(
-            activeTimer = activeTimer,
-            onFocusTask = onFocusTask,
-            onReturnToTimer = onReturnToTimer
+        PlaceholderScreen(
+            title = "Tasks",
+            subtitle = "Task & Tag management",
+            actionLabel = activeTimer?.pillLabel() ?: "Focus Sample Task",
+            onAction = {
+                if (activeTimer != null) onReturnToTimer() else onFocusTask(1L)
+            }
         )
     },
     cafeContent: @Composable (onStartFocus: () -> Unit, onNavigateToStats: () -> Unit) -> Unit = { onStartFocus, _ ->
@@ -648,116 +646,6 @@ internal fun HandheldRetroDock(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TasksPlaceholderScreen(
-    activeTimer: ActiveTimerBannerState?,
-    onFocusTask: (Long) -> Unit,
-    onReturnToTimer: () -> Unit
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-    val sampleTasks = listOf(
-        1L to "Sample Task A",
-        2L to "Sample Task B"
-    )
-    val orderedTasks = if (activeTimer?.linkedTaskId != null) {
-        sampleTasks.sortedByDescending { (id, _) -> activeTimer.isLinkedToTask(id) }
-    } else {
-        sampleTasks
-    }
-    val showTopFreeFocusBanner = activeTimer != null &&
-        (activeTimer.linkedTaskId == null || sampleTasks.none { (id, _) -> activeTimer.isLinkedToTask(id) })
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Task & Tag management preview (merge feature/tasks to replace)",
-                style = typography.bodyRegular,
-                color = colors.textSecondary
-            )
-
-            if (showTopFreeFocusBanner) {
-                FreeFocusTimerBanner(
-                    label = activeTimer.bannerTitle(),
-                    formattedRemaining = activeTimer.formattedRemaining,
-                    isExpiredPendingClaim = activeTimer.isExpiredPendingClaim,
-                    onClick = onReturnToTimer
-                )
-            }
-
-            orderedTasks.forEach { (taskId, title) ->
-                val isLinked = activeTimer?.isLinkedToTask(taskId) == true
-                PurrCard(
-                    active = isLinked,
-                    emphasized = isLinked,
-                    containerColor = colors.surface,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                style = typography.titleCard,
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Task #$taskId",
-                                style = typography.bodyRegular,
-                                color = colors.textSecondary
-                            )
-                        }
-
-                        if (isLinked) {
-                            InlineTaskTimerPill(
-                                formattedRemaining = activeTimer.formattedRemaining,
-                                isPaused = activeTimer.status == ActiveTimerStatus.PAUSED,
-                                isExpiredPendingClaim = activeTimer.isExpiredPendingClaim,
-                                onClick = onReturnToTimer
-                            )
-                        } else {
-                            PurrButton(
-                                onClick = { onFocusTask(taskId) },
-                                variant = PurrButtonVariant.Primary,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                ledgeHeight = 3.dp
-                            ) {
-                                Text(text = "FOCUS", style = typography.labelBadge)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        PurrButton(
-            onClick = {},
-            variant = PurrButtonVariant.Primary,
-            enabled = false,
-            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-            ledgeHeight = 3.dp,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .size(52.dp)
-        ) {
-            Text(text = "+", style = typography.headlineScreen)
         }
     }
 }
