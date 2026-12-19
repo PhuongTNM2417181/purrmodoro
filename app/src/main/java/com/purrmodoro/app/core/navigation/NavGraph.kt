@@ -1,9 +1,13 @@
 package com.purrmodoro.app.core.navigation
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -33,6 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -55,8 +64,42 @@ import com.purrmodoro.app.core.ui.components.CafeCupIcon
 import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.domain.model.EconomyConfig
+import com.purrmodoro.app.domain.model.SessionMode
 import com.purrmodoro.app.core.ui.components.StatsChartIcon
 import com.purrmodoro.app.core.ui.components.TasksIcon
+
+enum class ActiveTimerStatus {
+    RUNNING,
+    PAUSED
+}
+
+data class ActiveTimerBannerState(
+    val status: ActiveTimerStatus,
+    val sessionMode: SessionMode,
+    val formattedRemaining: String,
+    val isExpiredPendingClaim: Boolean = false,
+    val progressFraction: Float = 1f,
+    val linkedTaskId: Long? = null,
+    val linkedTaskTitle: String? = null
+) {
+    fun pillLabel(): String = when {
+        isExpiredPendingClaim -> "FINISHED · 00:00"
+        status == ActiveTimerStatus.PAUSED -> "PAUSED · $formattedRemaining"
+        sessionMode == SessionMode.BREAK -> "BREAK · $formattedRemaining"
+        else -> "FOCUSING · $formattedRemaining"
+    }
+
+    fun isLinkedToTask(taskId: Long): Boolean = linkedTaskId == taskId
+
+    fun bannerTitle(): String = when {
+        isExpiredPendingClaim -> "SESSION FINISHED"
+        status == ActiveTimerStatus.PAUSED ->
+            if (!linkedTaskTitle.isNullOrBlank()) "PAUSED · $linkedTaskTitle" else "PAUSED"
+        sessionMode == SessionMode.BREAK -> "BREAK"
+        !linkedTaskTitle.isNullOrBlank() -> "FOCUSING · $linkedTaskTitle"
+        else -> "FREE FOCUS"
+    }
+}
 
 sealed class PurrmodoroRoute(val route: String) {
     data object Tasks : PurrmodoroRoute("tasks")
@@ -79,20 +122,27 @@ sealed class PurrmodoroRoute(val route: String) {
 fun PurrmodoroNavShell(
     navController: NavHostController = rememberNavController(),
     coinBalance: Int = EconomyConfig.STARTER_FISH_COINS,
+    activeTimerBanner: ActiveTimerBannerState? = null,
     onCoinClick: (() -> Unit)? = null,
-    tasksContent: @Composable (onFocusTask: (Long) -> Unit) -> Unit = { onFocusTask ->
+    tasksContent: @Composable (
+        activeTimer: ActiveTimerBannerState?,
+        onFocusTask: (Long) -> Unit,
+        onReturnToTimer: () -> Unit
+    ) -> Unit = { activeTimer, onFocusTask, onReturnToTimer ->
         PlaceholderScreen(
             title = "Tasks",
-            subtitle = "Task & Tag management (Issue #19–#20)",
-            actionLabel = "Focus Sample Task",
-            onAction = { onFocusTask(1L) }
+            subtitle = "Task & Tag management",
+            actionLabel = activeTimer?.pillLabel() ?: "Focus Sample Task",
+            onAction = {
+                if (activeTimer != null) onReturnToTimer() else onFocusTask(1L)
+            }
         )
     },
     cafeContent: @Composable (onStartFocus: () -> Unit, onNavigateToStats: () -> Unit) -> Unit = { onStartFocus, _ ->
         PlaceholderScreen(
             title = "Cat Cafe",
             subtitle = "3-slot Cafe, Catdex & Shop (Issue #10–#11)",
-            actionLabel = "FOCUS NOW",
+            actionLabel = activeTimerBanner?.pillLabel() ?: "FOCUS NOW",
             onAction = onStartFocus
         )
     },
@@ -120,21 +170,68 @@ fun PurrmodoroNavShell(
         else -> PurrmodoroRoute.Cafe
     }
 
+    val isOnStats = currentDestination?.route == PurrmodoroRoute.Stats.route
+    val isOnFocusSession = currentDestination?.route == PurrmodoroRoute.FocusSession.route
+
+    val navigateToCafe: () -> Unit = {
+        val popped = navController.popBackStack(PurrmodoroRoute.Cafe.route, inclusive = false)
+        if (!popped) {
+            navController.navigate(PurrmodoroRoute.Cafe.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = false
+                }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    val navigateToFocusSession: (Long?) -> Unit = { taskId ->
+        navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId)) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = !isOnFocusSession
+            }
+            launchSingleTop = true
+        }
+    }
+
     Scaffold(
         containerColor = colors.background,
         bottomBar = {
-            HandheldRetroDock(
-                selectedTab = selectedTab,
-                onSelectTab = { target ->
-                    navController.navigate(target.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.background)
+            ) {
+                AnimatedVisibility(
+                    visible = activeTimerBanner != null && isOnStats,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    if (activeTimerBanner != null) {
+                        MiniTimerBar(
+                            banner = activeTimerBanner,
+                            onClick = { navigateToFocusSession(null) },
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                        )
                     }
                 }
-            )
+                HandheldRetroDock(
+                    selectedTab = selectedTab,
+                    onSelectTab = { target ->
+                        if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
+                            navigateToCafe()
+                        } else {
+                            navController.navigate(target.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = !isOnFocusSession
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
@@ -160,17 +257,17 @@ fun PurrmodoroNavShell(
                     coinBalance = coinBalance,
                     onCoinClick = onCoinClick
                 ) {
-                    tasksContent { taskId ->
-                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute(taskId))
-                    }
+                    tasksContent(
+                        activeTimerBanner,
+                        { taskId -> navigateToFocusSession(taskId) },
+                        { navigateToFocusSession(null) }
+                    )
                 }
             }
 
             composable(PurrmodoroRoute.Cafe.route) {
                 cafeContent(
-                    {
-                        navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
-                    },
+                    { navigateToFocusSession(null) },
                     {
                         navController.navigate(PurrmodoroRoute.Stats.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -208,11 +305,9 @@ fun PurrmodoroNavShell(
                     title = "Focus Session",
                     coinBalance = coinBalance,
                     onCoinClick = onCoinClick,
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = navigateToCafe
                 ) {
-                    focusSessionContent(taskId) {
-                        navController.popBackStack(PurrmodoroRoute.Cafe.route, inclusive = false)
-                    }
+                    focusSessionContent(taskId, navigateToCafe)
                 }
             }
         }
@@ -318,6 +413,114 @@ private fun RetroBackChip(
                     color = colors.textPrimary,
                     maxLines = 1
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MiniTimerBar(
+    banner: ActiveTimerBannerState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val shape = PurrmodoroTheme.shapes.medium
+    val ledgeHeight = 2.dp
+
+    val accentColor = when {
+        banner.isExpiredPendingClaim -> colors.accentCoin
+        banner.status == ActiveTimerStatus.PAUSED -> colors.textSecondary
+        banner.sessionMode == SessionMode.BREAK -> colors.secondary
+        else -> colors.primary
+    }
+
+    val clampedProgress = banner.progressFraction.coerceIn(0f, 1f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 52.dp)
+            .height(IntrinsicSize.Min)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(top = ledgeHeight)
+                .clip(shape)
+                .background(colors.surfaceLedge)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = ledgeHeight)
+                .clip(shape)
+                .background(colors.surface)
+                .border(2.dp, colors.inkBorder, shape)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                        .border(1.dp, colors.inkBorder, CircleShape)
+                )
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = banner.pillLabel(),
+                        style = typography.labelBadge,
+                        color = colors.textPrimary,
+                        maxLines = 1
+                    )
+                    if (!banner.linkedTaskTitle.isNullOrBlank()) {
+                        Text(
+                            text = banner.linkedTaskTitle,
+                            style = typography.bodyRegular,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (banner.isExpiredPendingClaim) "CLAIM" else "RETURN",
+                    style = typography.labelBadge,
+                    color = colors.primary,
+                    maxLines = 1
+                )
+            }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+            ) {
+                drawRect(
+                    color = colors.surfaceSubtle,
+                    topLeft = Offset.Zero,
+                    size = size
+                )
+                val fillWidth = (size.width * clampedProgress).coerceAtLeast(0f)
+                if (fillWidth > 0f) {
+                    drawRoundRect(
+                        color = accentColor,
+                        topLeft = Offset.Zero,
+                        size = Size(fillWidth, size.height),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                }
             }
         }
     }
@@ -501,6 +704,43 @@ private fun HandheldRetroDockDarkPreview() {
         HandheldRetroDock(
             selectedTab = PurrmodoroRoute.Tasks,
             onSelectTab = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MiniTimerBarLightPreview() {
+    PurrmodoroTheme(darkTheme = false) {
+        MiniTimerBar(
+            banner = ActiveTimerBannerState(
+                status = ActiveTimerStatus.RUNNING,
+                sessionMode = SessionMode.FOCUS,
+                formattedRemaining = "18:42",
+                progressFraction = 0.72f,
+                linkedTaskTitle = "Read Chapter 5"
+            ),
+            onClick = {},
+            modifier = Modifier.padding(12.dp)
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MiniTimerBarDarkExpiredPreview() {
+    PurrmodoroTheme(darkTheme = true) {
+        MiniTimerBar(
+            banner = ActiveTimerBannerState(
+                status = ActiveTimerStatus.RUNNING,
+                sessionMode = SessionMode.FOCUS,
+                formattedRemaining = "00:00",
+                isExpiredPendingClaim = true,
+                progressFraction = 0f,
+                linkedTaskTitle = "Write Unit Tests"
+            ),
+            onClick = {},
+            modifier = Modifier.padding(12.dp)
         )
     }
 }
