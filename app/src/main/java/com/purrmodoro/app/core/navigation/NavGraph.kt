@@ -5,10 +5,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -204,111 +202,114 @@ fun PurrmodoroNavShell(
     Scaffold(
         containerColor = colors.background,
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.background)
-            ) {
-                AnimatedVisibility(
-                    visible = activeTimerBanner != null && isOnStats,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    if (activeTimerBanner != null) {
-                        MiniTimerBar(
-                            banner = activeTimerBanner,
-                            onClick = { navigateToFocusSession(null) },
-                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                        )
-                    }
-                }
-                HandheldRetroDock(
-                    selectedTab = selectedTab,
-                    onSelectTab = { target ->
-                        if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
-                            navigateToCafe()
-                        } else {
-                            navController.navigate(target.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = !isOnFocusSession
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
-        val layoutDirection = LocalLayoutDirection.current
-        NavHost(
-            navController = navController,
-            startDestination = PurrmodoroRoute.Cafe.route,
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = 0.dp,
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                    bottom = innerPadding.calculateBottomPadding()
-                )
-        ) {
-            composable(PurrmodoroRoute.Tasks.route) {
-                tasksContent(
-                    activeTimerBanner,
-                    { taskId -> navigateToFocusSession(taskId) },
-                    { navigateToFocusSession(null) }
-                )
-            }
-
-            composable(PurrmodoroRoute.Cafe.route) {
-                cafeContent(
-                    { navigateToFocusSession(null) },
-                    {
-                        navController.navigate(PurrmodoroRoute.Stats.route) {
+            HandheldRetroDock(
+                selectedTab = selectedTab,
+                onSelectTab = { target ->
+                    if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
+                        navigateToCafe()
+                    } else {
+                        navController.navigate(target.route) {
                             popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                                saveState = !isOnFocusSession
                             }
                             launchSingleTop = true
                             restoreState = true
                         }
                     }
-                )
-            }
+                }
+            )
+        }
+    ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = PurrmodoroRoute.Cafe.route,
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        top = 0.dp,
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
+            ) {
+                composable(PurrmodoroRoute.Tasks.route) {
+                    tasksContent(
+                        activeTimerBanner,
+                        { taskId -> navigateToFocusSession(taskId) },
+                        { navigateToFocusSession(null) }
+                    )
+                }
 
-            composable(PurrmodoroRoute.Stats.route) {
-                PurrmodoroTopBarScreen(
-                    title = "Stats",
-                    coinBalance = coinBalance,
-                    onCoinClick = onCoinClick
-                ) {
-                    statsContent()
+                composable(PurrmodoroRoute.Cafe.route) {
+                    cafeContent(
+                        { navigateToFocusSession(null) },
+                        {
+                            navController.navigate(PurrmodoroRoute.Stats.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
+                    )
+                }
+
+                composable(PurrmodoroRoute.Stats.route) {
+                    PurrmodoroTopBarScreen(
+                        title = "Stats",
+                        coinBalance = coinBalance,
+                        onCoinClick = onCoinClick
+                    ) {
+                        statsContent()
+                    }
+                }
+
+                composable(
+                    route = PurrmodoroRoute.FocusSession.route,
+                    arguments = listOf(
+                        navArgument(PurrmodoroRoute.FocusSession.ARG_TASK_ID) {
+                            type = NavType.LongType
+                            defaultValue = -1L
+                        }
+                    )
+                ) { backStackEntry ->
+                    val rawTaskId = backStackEntry.arguments?.getLong(PurrmodoroRoute.FocusSession.ARG_TASK_ID) ?: -1L
+                    val taskId = rawTaskId.takeIf { it > 0L }
+                    PurrmodoroTopBarScreen(
+                        title = "Focus Session",
+                        coinBalance = coinBalance,
+                        onCoinClick = onCoinClick,
+                        onBackClick = navigateToCafe
+                    ) {
+                        focusSessionContent(taskId, navigateToCafe)
+                    }
                 }
             }
 
-            composable(
-                route = PurrmodoroRoute.FocusSession.route,
-                arguments = listOf(
-                    navArgument(PurrmodoroRoute.FocusSession.ARG_TASK_ID) {
-                        type = NavType.LongType
-                        defaultValue = -1L
-                    }
-                )
-            ) { backStackEntry ->
-                val rawTaskId = backStackEntry.arguments?.getLong(PurrmodoroRoute.FocusSession.ARG_TASK_ID) ?: -1L
-                val taskId = rawTaskId.takeIf { it > 0L }
-                PurrmodoroTopBarScreen(
-                    title = "Focus Session",
-                    coinBalance = coinBalance,
-                    onCoinClick = onCoinClick,
-                    onBackClick = navigateToCafe
-                ) {
-                    focusSessionContent(taskId, navigateToCafe)
+            AnimatedVisibility(
+                visible = activeTimerBanner != null && isOnStats,
+                enter = fadeIn(animationSpec = tween(durationMillis = 150)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 120)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 8.dp
+                    )
+            ) {
+                if (activeTimerBanner != null) {
+                    MiniTimerBar(
+                        banner = activeTimerBanner,
+                        onClick = { navigateToFocusSession(null) }
+                    )
                 }
             }
         }
