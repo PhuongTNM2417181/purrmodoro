@@ -834,7 +834,9 @@ private fun StickyBottomActionBar(
 
             else -> {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     PurrButton(
@@ -846,14 +848,18 @@ private fun StickyBottomActionBar(
                             }
                         },
                         variant = PurrButtonVariant.Outline,
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         Text(
                             text = if (uiState.timerStatus == TimerStatus.RUNNING) {
                                 "PAUSE"
                             } else {
                                 "RESUME"
-                            }
+                            },
+                            textAlign = TextAlign.Center
                         )
                     }
 
@@ -862,9 +868,15 @@ private fun StickyBottomActionBar(
                             PurrButton(
                                 onClick = { onEvent(FocusSessionEvent.OnSkipBreak) },
                                 variant = PurrButtonVariant.Outline,
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
-                                Text(text = "SKIP BREAK")
+                                Text(
+                                    text = "SKIP BREAK",
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
 
@@ -872,9 +884,15 @@ private fun StickyBottomActionBar(
                             PurrButton(
                                 onClick = { onEvent(FocusSessionEvent.OnCancel) },
                                 variant = PurrButtonVariant.Outline,
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
-                                Text(text = "CANCEL (${uiState.graceSecondsLeft}s)")
+                                Text(
+                                    text = "CANCEL (${uiState.graceSecondsLeft}s)",
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
 
@@ -882,9 +900,15 @@ private fun StickyBottomActionBar(
                             PurrButton(
                                 onClick = { onEvent(FocusSessionEvent.OnRequestGiveUp) },
                                 variant = PurrButtonVariant.Danger,
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
-                                Text(text = "GIVE UP")
+                                Text(
+                                    text = "GIVE UP",
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
