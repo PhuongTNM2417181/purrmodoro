@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
                         formattedRemaining = focusUiState.formattedRemaining,
                         isExpiredPendingClaim = focusUiState.isExpiredPendingClaim,
                         progressFraction = focusUiState.progressFraction,
+                        linkedTaskId = focusUiState.linkedTaskId,
                         linkedTaskTitle = focusUiState.linkedTask?.title
                     )
 
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
                         formattedRemaining = focusUiState.formattedRemaining,
                         isExpiredPendingClaim = false,
                         progressFraction = focusUiState.progressFraction,
+                        linkedTaskId = focusUiState.linkedTaskId,
                         linkedTaskTitle = focusUiState.linkedTask?.title
                     )
 

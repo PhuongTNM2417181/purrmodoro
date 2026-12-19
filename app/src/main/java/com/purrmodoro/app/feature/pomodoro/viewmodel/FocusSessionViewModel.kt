@@ -883,6 +883,7 @@ class FocusSessionViewModel(
             isInGracePeriod = tick.isInGracePeriod,
             graceSecondsLeft = graceSecondsLeft,
             isExpiredPendingClaim = tick.isExpiredPendingClaim,
+            linkedTaskId = if (isIdle) draft.draftLinkedTaskId else snapshot.linkedTaskId,
             linkedTask = linkedTask,
             activeSessionNotice = draft.activeSessionNotice,
             availableCats = availableCats,

@@ -292,17 +292,22 @@ class FocusSessionViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         runCurrent()
 
+        assertNull(vm.uiState.value.linkedTaskId)
+
         vm.onEvent(FocusSessionEvent.OnEnterScreen(10L))
         runCurrent()
+        assertEquals(10L, vm.uiState.value.linkedTaskId)
         assertEquals(10L, vm.uiState.value.linkedTask?.taskId)
 
         vm.onEvent(FocusSessionEvent.OnStart)
         runCurrent()
         assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+        assertEquals(10L, vm.uiState.value.linkedTaskId)
 
         // Attempting to open FocusSession for Task B while Task A is active preserves Task A
         vm.onEvent(FocusSessionEvent.OnEnterScreen(20L))
         runCurrent()
+        assertEquals(10L, vm.uiState.value.linkedTaskId)
         assertEquals(10L, vm.uiState.value.linkedTask?.taskId)
         assertNotNull(vm.uiState.value.activeSessionNotice)
     }

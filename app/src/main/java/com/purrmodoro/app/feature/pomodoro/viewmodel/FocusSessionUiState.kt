@@ -46,6 +46,7 @@ data class FocusSessionUiState(
     val isInGracePeriod: Boolean = false,
     val graceSecondsLeft: Int = 0,
     val isExpiredPendingClaim: Boolean = false,
+    val linkedTaskId: Long? = null,
     val linkedTask: FocusTaskSummary? = null,
     val activeSessionNotice: String? = null,
     val availableCats: List<CompanionCatOption> = emptyList(),
