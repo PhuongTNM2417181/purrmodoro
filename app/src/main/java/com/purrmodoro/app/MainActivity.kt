@@ -201,12 +201,13 @@ class MainActivity : ComponentActivity() {
                     coinBalance = walletBalance,
                     activeTimerBanner = activeTimerBanner,
                     onCoinClick = onOpenCafeShop,
-                    tasksContent = { _, _, onReturnToTimer ->
+                    tasksContent = { activeTimer, _, onReturnToTimer ->
                         val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
                         TasksScreen(
                             uiState = tasksUiState,
                             coinBalance = walletBalance,
                             onCoinClick = onOpenCafeShop,
+                            activeTimer = activeTimer,
                             taskEditorState = tasksViewModel.taskEditorState,
                             tagEditorState = tasksViewModel.tagEditorState,
                             localDateResolver = appContainer.localDateResolver,

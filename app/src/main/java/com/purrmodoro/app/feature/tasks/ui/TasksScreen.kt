@@ -53,9 +53,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.purrmodoro.app.core.navigation.ActiveTimerBannerState
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
 import com.purrmodoro.app.core.ui.components.CoinBadge
+import com.purrmodoro.app.core.ui.components.FreeFocusTimerBanner
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
@@ -64,6 +66,7 @@ import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.Tag
 import com.purrmodoro.app.domain.model.TaskBonusIneligibilityReason
 import com.purrmodoro.app.domain.model.TaskFilter
+import com.purrmodoro.app.domain.model.TaskStatus
 import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.feature.tasks.viewmodel.TagEditorDraft
 import com.purrmodoro.app.feature.tasks.viewmodel.TaskCardUiModel
@@ -87,6 +90,7 @@ fun TasksScreen(
     modifier: Modifier = Modifier,
     coinBalance: Int = EconomyConfig.STARTER_FISH_COINS,
     onCoinClick: (() -> Unit)? = null,
+    activeTimer: ActiveTimerBannerState? = null,
     taskEditorState: StateFlow<TaskEditorDraft?> = remember { MutableStateFlow(null) },
     tagEditorState: StateFlow<TagEditorDraft?> = remember { MutableStateFlow(null) }
 ) {
@@ -222,6 +226,21 @@ fun TasksScreen(
                     }
                 }
 
+                val linkedTaskVisible = activeTimer?.linkedTaskId != null &&
+                    uiState.tasks.any {
+                        it.task.taskId == activeTimer.linkedTaskId && it.task.status != TaskStatus.COMPLETED
+                    }
+                if (activeTimer != null && !linkedTaskVisible) {
+                    item(key = "active_timer_banner", contentType = "active_timer_banner") {
+                        FreeFocusTimerBanner(
+                            label = activeTimer.bannerTitle(),
+                            formattedRemaining = activeTimer.formattedRemaining,
+                            isExpiredPendingClaim = activeTimer.isExpiredPendingClaim,
+                            onClick = onOpenActiveFocus
+                        )
+                    }
+                }
+
                 if (uiState.tasks.isEmpty()) {
                     item(key = "tasks_empty", contentType = "tasks_empty") {
                         TasksEmptyState(
@@ -241,8 +260,10 @@ fun TasksScreen(
                         key = { it.task.taskId },
                         contentType = { "task_card" }
                     ) { cardModel ->
+                        val linkedTimer = activeTimer?.takeIf { it.isLinkedToTask(cardModel.task.taskId) }
                         TaskCard(
                             model = cardModel,
+                            linkedTimer = linkedTimer,
                             onToggleCompletion = {
                                 onEvent(TasksUiEvent.ToggleTaskCompletion(cardModel.task.taskId))
                             },
@@ -251,7 +272,8 @@ fun TasksScreen(
                             },
                             onFocus = {
                                 onEvent(TasksUiEvent.RequestFocusTask(cardModel.task.taskId))
-                            }
+                            },
+                            onOpenActiveFocus = onOpenActiveFocus
                         )
                     }
                 }

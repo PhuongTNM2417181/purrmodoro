@@ -44,8 +44,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.purrmodoro.app.core.navigation.ActiveTimerBannerState
+import com.purrmodoro.app.core.navigation.ActiveTimerStatus
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
+import com.purrmodoro.app.core.ui.components.InlineTaskTimerPill
 import com.purrmodoro.app.core.ui.components.retroLedgeSurface
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.TaskPriority
@@ -62,22 +65,25 @@ fun TaskCard(
     onToggleCompletion: () -> Unit,
     onEdit: () -> Unit,
     onFocus: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    linkedTimer: ActiveTimerBannerState? = null,
+    onOpenActiveFocus: () -> Unit = onFocus
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val spacing = PurrmodoroTheme.spacing
     val task = model.task
     val isCompleted = task.status == TaskStatus.COMPLETED
+    val isActivelyLinked = model.isLockedByActiveTimer || linkedTimer != null
 
     val containerColor = if (isCompleted) colors.surfaceSubtle else colors.surface
     val borderColor = when {
-        model.isLockedByActiveTimer -> colors.primary
+        isActivelyLinked -> colors.primary
         !isCompleted -> colors.inkBorder
         else -> colors.border
     }
     val ledgeColor = when {
-        model.isLockedByActiveTimer -> colors.primary
+        isActivelyLinked -> colors.primary
         !isCompleted -> colors.surfaceLedge
         else -> colors.border
     }
@@ -93,7 +99,7 @@ fun TaskCard(
                 containerColor = containerColor,
                 borderColor = borderColor,
                 ledgeColor = ledgeColor,
-                borderWidth = if (!isCompleted || model.isLockedByActiveTimer) 2.dp else 1.5.dp,
+                borderWidth = if (!isCompleted || isActivelyLinked) 2.dp else 1.5.dp,
                 ledgeHeight = 3.dp
             )
             .clickable(role = Role.Button, onClick = onEdit)
@@ -175,7 +181,7 @@ fun TaskCard(
                     maxLines = 1
                 )
 
-                if (model.isLockedByActiveTimer) {
+                if (isActivelyLinked) {
                     Text(
                         text = "• FOCUSING",
                         style = typography.labelBadge,
@@ -275,16 +281,25 @@ fun TaskCard(
         }
 
         if (!isCompleted) {
-            CompactTaskActionButton(
-                label = if (model.isLockedByActiveTimer) "OPEN" else "FOCUS",
-                containerColor = if (model.isLockedByActiveTimer) {
-                    colors.secondary
-                } else {
-                    colors.primary
-                },
-                contentColor = colors.onPrimary,
-                onClick = onFocus
-            )
+            if (linkedTimer != null) {
+                InlineTaskTimerPill(
+                    formattedRemaining = linkedTimer.formattedRemaining,
+                    isPaused = linkedTimer.status == ActiveTimerStatus.PAUSED,
+                    isExpiredPendingClaim = linkedTimer.isExpiredPendingClaim,
+                    onClick = onOpenActiveFocus
+                )
+            } else {
+                CompactTaskActionButton(
+                    label = if (model.isLockedByActiveTimer) "OPEN" else "FOCUS",
+                    containerColor = if (model.isLockedByActiveTimer) {
+                        colors.secondary
+                    } else {
+                        colors.primary
+                    },
+                    contentColor = colors.onPrimary,
+                    onClick = onFocus
+                )
+            }
         }
     }
 }
