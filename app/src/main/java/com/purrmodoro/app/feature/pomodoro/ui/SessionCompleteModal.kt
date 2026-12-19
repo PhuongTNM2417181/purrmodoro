@@ -318,7 +318,7 @@ private fun DuplicateCatOutcomePanel(outcome: GachaOutcome.DuplicateCat) {
             )
 
             Text(
-                text = "${outcome.name} visited your cafe! Duplicate rolls do not add another copy (0 coin refund).",
+                text = "${outcome.name} visited your cafe! Spend your Fish Coins on Bait or Cat Food in the Shop for your next focus session.",
                 style = typography.bodyRegular,
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
