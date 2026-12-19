@@ -189,11 +189,11 @@ fun TaskCard(
                         maxLines = 1
                     )
                 } else if (model.isOverdue) {
-                    Text(
-                        text = "• OVERDUE",
-                        style = typography.labelBadge,
-                        color = colors.errorSick,
-                        maxLines = 1
+                    TaskMetaBadge(
+                        text = "! OVERDUE",
+                        containerColor = colors.errorSick,
+                        contentColor = colors.onPrimary,
+                        borderColor = colors.inkBorder
                     )
                 }
             }
@@ -212,7 +212,11 @@ fun TaskCard(
                     TinyClockIcon(size = 13.dp, tint = deadlineColor)
                     Text(
                         text = formattedDeadline,
-                        style = typography.bodyRegular.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                        style = typography.bodyRegular.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = if (model.isOverdue && !isCompleted) FontWeight.SemiBold else FontWeight.Normal
+                        ),
                         color = deadlineColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
