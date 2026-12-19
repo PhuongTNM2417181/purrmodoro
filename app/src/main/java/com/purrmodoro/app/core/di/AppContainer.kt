@@ -1,7 +1,9 @@
 package com.purrmodoro.app.core.di
 
 import android.content.Context
+import com.purrmodoro.app.core.platform.BackgroundTimerDriver
 import com.purrmodoro.app.core.platform.ClockProvider
+import com.purrmodoro.app.core.platform.android.AndroidBackgroundTimerDriver
 import com.purrmodoro.app.core.platform.android.SystemClockProvider
 import com.purrmodoro.app.data.local.PurrmodoroDatabase
 import com.purrmodoro.app.data.local.datastore.UserPrefsDataStore
@@ -20,6 +22,10 @@ import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.domain.tasks.TaskRewardPolicy
 import com.purrmodoro.app.domain.tasks.TaskSorter
 import com.purrmodoro.app.domain.tasks.TaskValidator
+import com.purrmodoro.app.feature.pomodoro.data.UserPrefsTimerStateStore
+import com.purrmodoro.app.feature.pomodoro.domain.TimerSessionManager
+import com.purrmodoro.app.feature.pomodoro.domain.TimerStateMachine
+import com.purrmodoro.app.feature.pomodoro.domain.TimerStateStore
 
 /**
  * Manual dependency injection container for Purrmodoro.
@@ -30,6 +36,10 @@ class AppContainer(context: Context) {
 
     val clockProvider: ClockProvider by lazy {
         SystemClockProvider()
+    }
+
+    val backgroundTimerDriver: BackgroundTimerDriver by lazy {
+        AndroidBackgroundTimerDriver(appContext)
     }
 
     val database: PurrmodoroDatabase by lazy {
@@ -101,6 +111,23 @@ class AppContainer(context: Context) {
             localDateResolver = localDateResolver,
             taskValidator = taskValidator,
             taskRewardPolicy = taskRewardPolicy
+        )
+    }
+
+    // Pomodoro Timer Platform & State Machine
+    val timerStateStore: TimerStateStore by lazy {
+        UserPrefsTimerStateStore(userPrefsDataStore)
+    }
+
+    val timerStateMachine: TimerStateMachine by lazy {
+        TimerStateMachine(clockProvider)
+    }
+
+    val timerSessionManager: TimerSessionManager by lazy {
+        TimerSessionManager(
+            stateMachine = timerStateMachine,
+            stateStore = timerStateStore,
+            backgroundTimerDriver = backgroundTimerDriver
         )
     }
 }
