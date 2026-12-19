@@ -149,4 +149,12 @@ class TimerSessionManager(
         backgroundTimerDriver.stop()
         return next
     }
+
+    suspend fun setDefaultFocusMinutes(minutes: Int) {
+        stateStore.setDefaultFocusMinutes(minutes)
+    }
+
+    suspend fun setDefaultBreakMinutes(minutes: Int) {
+        stateStore.setDefaultBreakMinutes(minutes)
+    }
 }

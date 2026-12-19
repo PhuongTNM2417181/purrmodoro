@@ -156,7 +156,8 @@ Whichever tab is **active** rises above the dock rail as a rounded tactile key (
   - Right: `CoinBadge` (only `Settings` / `CFG` icon button on `Focus Session` if needed, or keep Top App Bar uncluttered).
 - **Active Timer Return Path** *(when a Focus or Break session is `Running` or `Paused` and the user navigates away from `Focus Session`)*:
   - **On `Cafe` Home**: The bottom floating `FOCUS NOW` CTA transforms into a live active status pill (e.g., `FOCUSING · 18:42`, `BREAK · 04:15`, or `PAUSED · 18:42` with subtle progress fill) that returns to `Focus Session` on tap.
-  - **On `Tasks` & `Stats`**: A compact **Mini Timer Bar** anchored directly above the Bottom Navigation Bar displays the active mode + live countdown (`MM:SS`) and returns to `Focus Session` on tap.
+  - **On `Tasks`**: To avoid conflicting with the bottom-center `+` Add Task button, `Tasks` does **not** show the bottom `MiniTimerBar`. Instead, it renders a bright green (`Secondary`) **`FreeFocusTimerBanner`** at the top of the task list for Free Focus / Break (or when the linked task is filtered out), or swaps the linked task card's right-side `FOCUS` button for a bright green (`Secondary`) **`InlineTaskTimerPill`** (both switching to `AccentCoin` `CLAIM` when `isExpiredPendingClaim`).
+  - **On `Stats`**: A compact **Mini Timer Bar** anchored directly above the Bottom Navigation Bar displays the active mode + live countdown (`MM:SS`) and returns to `Focus Session` on tap.
 
 ---
 
@@ -227,8 +228,8 @@ Stays anchored under the Center Home tab with `← Cafe` on the Top App Bar. Des
 - **Task List (`PurrCard` items)**:
   - Left: Checkbox (`Secondary` when checked).
   - Center: Task title (strikethrough when done), metadata row (custom color `Tag` chip, `Priority` badge, `Deadline` or `ErrorSick` `OVERDUE` badge), and focus eligibility line (`✓ Focused ≥25m · +20c ready` or `⏱ 0/25m to unlock +20c`).
-  - Right: Compact `Focus` button (`Primary` for active tasks) → links `taskId` and opens `Focus Session`.
-- **FAB (`+`)**: `56.dp` `Primary` rounded button at bottom-right → opens **Add/Edit Task Modal** (Title, custom color Tag picker/creator, `Low/Med/High` Priority, optional Deadline).
+  - Right: Compact `Focus` button (`Primary` for active tasks) → links `taskId` and opens `Focus Session`. While a timer session is linked to that task, the card is highlighted (`active = true`) and its `Focus` button is replaced by the bright green (`Secondary`) **`InlineTaskTimerPill`** (or `AccentCoin` `CLAIM` when finished). For Free Focus / Break (or when a linked task is filtered out), a bright green (`Secondary`) **`FreeFocusTimerBanner`** sits at the top of the task list.
+- **FAB (`+`)**: Centered bottom `Primary` rounded button above the dock (or `56.dp` bottom-right) → opens **Add/Edit Task Modal** (Title, custom color Tag picker/creator, `Low/Med/High` Priority, optional Deadline).
 - **Empty State**: Centered pixel cat icon + `"No tasks yet — add one or start Free Focus!"` + quick `Add Task` action.
 
 ---

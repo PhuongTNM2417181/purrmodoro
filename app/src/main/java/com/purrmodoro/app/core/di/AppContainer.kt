@@ -22,7 +22,9 @@ import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.domain.tasks.TaskRewardPolicy
 import com.purrmodoro.app.domain.tasks.TaskSorter
 import com.purrmodoro.app.domain.tasks.TaskValidator
+import com.purrmodoro.app.feature.pomodoro.data.RoomPomodoroRepository
 import com.purrmodoro.app.feature.pomodoro.data.UserPrefsTimerStateStore
+import com.purrmodoro.app.feature.pomodoro.domain.PomodoroRepository
 import com.purrmodoro.app.feature.pomodoro.domain.TimerSessionManager
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStateMachine
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStateStore
@@ -128,6 +130,14 @@ class AppContainer(context: Context) {
             stateMachine = timerStateMachine,
             stateStore = timerStateStore,
             backgroundTimerDriver = backgroundTimerDriver
+        )
+    }
+
+    val pomodoroRepository: PomodoroRepository by lazy {
+        RoomPomodoroRepository(
+            taskDao = taskDao,
+            tagDao = tagDao,
+            focusSessionDao = focusSessionDao
         )
     }
 }

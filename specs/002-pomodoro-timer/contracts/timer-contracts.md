@@ -76,15 +76,19 @@ class TimerStateMachine(private val clockProvider: ClockProvider) {
 
 ```kotlin
 data class ActiveTimerBannerState(
-    val timerStatus: TimerStatus,
+    val status: ActiveTimerStatus,
     val sessionMode: SessionMode,
     val formattedRemaining: String, // e.g., "24:12" or "00:00"
-    val isExpiredPendingClaim: Boolean
+    val isExpiredPendingClaim: Boolean = false,
+    val progressFraction: Float = 1f,
+    val linkedTaskId: Long? = null,
+    val linkedTaskTitle: String? = null
 )
 ```
 
 - **Cafe Tab (`PurrmodoroRoute.Cafe`)**: When `timerStatus != IDLE`, replaces `FOCUS NOW` with the live status pill (`FOCUSING · MM:SS`, `BREAK · MM:SS`, `PAUSED · MM:SS`, or `FINISHED · 00:00`). Tapping returns to `FocusSession`.
-- **Tasks & Stats Tabs (`PurrmodoroRoute.Tasks`, `PurrmodoroRoute.Stats`)**: When `timerStatus != IDLE`, displays the compact **Mini Timer Bar** above the Bottom Navigation Bar. Tapping returns to `FocusSession`.
+- **Tasks Tab (`PurrmodoroRoute.Tasks`)**: Does **not** render the bottom `MiniTimerBar` (to avoid overlapping the bottom-center `+` Add Task button). Instead, `core/ui/components/ActiveFocusTimerPills.kt` provides bright green (`colors.secondary`, or `colors.accentCoin` when `isExpiredPendingClaim`) pills: `FreeFocusTimerBanner` at the top of the task list for Free Focus / Break / filtered-out linked task, and `InlineTaskTimerPill` inside the linked task card replacing `FOCUS`. Tapping either returns to `FocusSession`.
+- **Stats Tab (`PurrmodoroRoute.Stats`)**: When `timerStatus != IDLE`, displays the compact **Mini Timer Bar** above the Bottom Navigation Bar. Tapping returns to `FocusSession`.
 - **Task-Switch Guard**: Tapping `Focus` on a task in `Tasks` when `timerStatus != IDLE` navigates to `FocusSession` while `FocusSessionViewModel` preserves the active session's original `linkedTaskId` and emits `activeSessionNotice`.
 
 ---
