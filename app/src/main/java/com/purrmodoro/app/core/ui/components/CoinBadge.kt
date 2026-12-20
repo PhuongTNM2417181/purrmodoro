@@ -1,9 +1,13 @@
 package com.purrmodoro.app.core.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -13,9 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,6 +38,7 @@ fun CoinBadge(
 ) {
     val colors = PurrmodoroTheme.colors
     val shape = PurrmodoroTheme.shapes.pill
+    val ledgeHeight = 3.dp
     val animatedBalance by animateIntAsState(
         targetValue = balance,
         label = "CoinBalanceAnimation"
@@ -38,9 +46,19 @@ fun CoinBadge(
     val coinBitmap = SpriteMapper.rememberCachedImageBitmap(
         SpriteMapper.drawableRes(SpriteKey.ICON_COIN_FISH)
     )
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val targetPressPx = with(LocalDensity.current) {
+        if (isPressed && onClick != null) (ledgeHeight - 1.dp).toPx() else 0f
+    }
+    val pressOffsetPxState = animateFloatAsState(
+        targetValue = targetPressPx,
+        animationSpec = tween(durationMillis = 60),
+        label = "CoinBadgePressOffset"
+    )
 
     val pillContent: @Composable () -> Unit = {
-        Row(
+        Box(
             modifier = Modifier
                 .retroLedgeSurface(
                     shape = shape,
@@ -48,25 +66,32 @@ fun CoinBadge(
                     borderColor = colors.inkBorder,
                     ledgeColor = colors.surfaceLedge,
                     borderWidth = 1.5.dp,
-                    ledgeHeight = 2.dp
+                    ledgeHeight = ledgeHeight,
+                    pressOffsetPx = { pressOffsetPxState.value }
                 )
-                .padding(bottom = 2.dp)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(bottom = ledgeHeight),
+            contentAlignment = Alignment.Center
         ) {
-            Image(
-                bitmap = coinBitmap,
-                contentDescription = "Fish Coins",
-                filterQuality = FilterQuality.None,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = animatedBalance.toString(),
-                style = PurrmodoroTheme.typography.labelBadge,
-                color = colors.textPrimary,
-                maxLines = 1
-            )
+            Row(
+                modifier = Modifier
+                    .graphicsLayer { translationY = pressOffsetPxState.value }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Image(
+                    bitmap = coinBitmap,
+                    contentDescription = "Fish Coins",
+                    filterQuality = FilterQuality.None,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = animatedBalance.toString(),
+                    style = PurrmodoroTheme.typography.labelBadge,
+                    color = colors.textPrimary,
+                    maxLines = 1
+                )
+            }
         }
     }
 
@@ -74,7 +99,12 @@ fun CoinBadge(
         Box(
             modifier = modifier
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick
+                ),
             contentAlignment = Alignment.Center
         ) {
             pillContent()

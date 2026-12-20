@@ -1,16 +1,17 @@
 package com.purrmodoro.app.core.navigation
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -36,18 +36,23 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -197,117 +202,114 @@ fun PurrmodoroNavShell(
     Scaffold(
         containerColor = colors.background,
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.background)
-            ) {
-                AnimatedVisibility(
-                    visible = activeTimerBanner != null && isOnStats,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    if (activeTimerBanner != null) {
-                        MiniTimerBar(
-                            banner = activeTimerBanner,
-                            onClick = { navigateToFocusSession(null) },
-                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
-                        )
-                    }
-                }
-                HandheldRetroDock(
-                    selectedTab = selectedTab,
-                    onSelectTab = { target ->
-                        if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
-                            navigateToCafe()
-                        } else {
-                            navController.navigate(target.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = !isOnFocusSession
-                                }
-                                launchSingleTop = true
-                                restoreState = true
+            HandheldRetroDock(
+                selectedTab = selectedTab,
+                onSelectTab = { target ->
+                    if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
+                        navigateToCafe()
+                    } else {
+                        navController.navigate(target.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = !isOnFocusSession
                             }
+                            launchSingleTop = true
+                            restoreState = true
                         }
                     }
-                )
-            }
+                }
+            )
         }
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
-        NavHost(
-            navController = navController,
-            startDestination = PurrmodoroRoute.Cafe.route,
-            enterTransition = { fadeIn(animationSpec = tween(durationMillis = 150)) },
-            exitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 150)) },
-            popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = 0.dp,
-                    end = innerPadding.calculateEndPadding(layoutDirection),
-                    bottom = innerPadding.calculateBottomPadding()
-                )
-        ) {
-            composable(PurrmodoroRoute.Tasks.route) {
-                PurrmodoroTopBarScreen(
-                    title = "Tasks",
-                    coinBalance = coinBalance,
-                    onCoinClick = onCoinClick
-                ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = PurrmodoroRoute.Cafe.route,
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        top = 0.dp,
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                        bottom = innerPadding.calculateBottomPadding()
+                    )
+            ) {
+                composable(PurrmodoroRoute.Tasks.route) {
                     tasksContent(
                         activeTimerBanner,
                         { taskId -> navigateToFocusSession(taskId) },
                         { navigateToFocusSession(null) }
                     )
                 }
-            }
 
-            composable(PurrmodoroRoute.Cafe.route) {
-                cafeContent(
-                    { navigateToFocusSession(null) },
-                    {
-                        navController.navigate(PurrmodoroRoute.Stats.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
+                composable(PurrmodoroRoute.Cafe.route) {
+                    cafeContent(
+                        { navigateToFocusSession(null) },
+                        {
+                            navController.navigate(PurrmodoroRoute.Stats.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
                         }
-                    }
-                )
-            }
+                    )
+                }
 
-            composable(PurrmodoroRoute.Stats.route) {
-                PurrmodoroTopBarScreen(
-                    title = "Stats",
-                    coinBalance = coinBalance,
-                    onCoinClick = onCoinClick
-                ) {
-                    statsContent()
+                composable(PurrmodoroRoute.Stats.route) {
+                    PurrmodoroTopBarScreen(
+                        title = "Stats",
+                        coinBalance = coinBalance,
+                        onCoinClick = onCoinClick
+                    ) {
+                        statsContent()
+                    }
+                }
+
+                composable(
+                    route = PurrmodoroRoute.FocusSession.route,
+                    arguments = listOf(
+                        navArgument(PurrmodoroRoute.FocusSession.ARG_TASK_ID) {
+                            type = NavType.LongType
+                            defaultValue = -1L
+                        }
+                    )
+                ) { backStackEntry ->
+                    val rawTaskId = backStackEntry.arguments?.getLong(PurrmodoroRoute.FocusSession.ARG_TASK_ID) ?: -1L
+                    val taskId = rawTaskId.takeIf { it > 0L }
+                    PurrmodoroTopBarScreen(
+                        title = "Focus Session",
+                        coinBalance = coinBalance,
+                        onCoinClick = onCoinClick,
+                        onBackClick = navigateToCafe
+                    ) {
+                        focusSessionContent(taskId, navigateToCafe)
+                    }
                 }
             }
 
-            composable(
-                route = PurrmodoroRoute.FocusSession.route,
-                arguments = listOf(
-                    navArgument(PurrmodoroRoute.FocusSession.ARG_TASK_ID) {
-                        type = NavType.LongType
-                        defaultValue = -1L
-                    }
-                )
-            ) { backStackEntry ->
-                val rawTaskId = backStackEntry.arguments?.getLong(PurrmodoroRoute.FocusSession.ARG_TASK_ID) ?: -1L
-                val taskId = rawTaskId.takeIf { it > 0L }
-                PurrmodoroTopBarScreen(
-                    title = "Focus Session",
-                    coinBalance = coinBalance,
-                    onCoinClick = onCoinClick,
-                    onBackClick = navigateToCafe
-                ) {
-                    focusSessionContent(taskId, navigateToCafe)
+            AnimatedVisibility(
+                visible = activeTimerBanner != null && isOnStats,
+                enter = fadeIn(animationSpec = tween(durationMillis = 150)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 120)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 8.dp
+                    )
+            ) {
+                if (activeTimerBanner != null) {
+                    MiniTimerBar(
+                        banner = activeTimerBanner,
+                        onClick = { navigateToFocusSession(null) }
+                    )
                 }
             }
         }
@@ -417,6 +419,12 @@ private fun RetroBackChip(
         }
     }
 }
+
+private val DOCK_TABS = listOf(
+    Triple(PurrmodoroRoute.Tasks, "TASKS", "tasks"),
+    Triple(PurrmodoroRoute.Cafe, "CAFE", "cafe"),
+    Triple(PurrmodoroRoute.Stats, "STATS", "stats")
+)
 
 @Composable
 internal fun MiniTimerBar(
@@ -535,14 +543,8 @@ internal fun HandheldRetroDock(
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val dockShape = RoundedCornerShape(14.dp)
-    val activeKeyShape = RoundedCornerShape(12.dp)
     val ledgeHeight = 3.dp
-
-    val dockTabs = listOf(
-        Triple(PurrmodoroRoute.Tasks, "TASKS", "tasks"),
-        Triple(PurrmodoroRoute.Cafe, "CAFE", "cafe"),
-        Triple(PurrmodoroRoute.Stats, "STATS", "stats")
-    )
+    val liftPx = with(LocalDensity.current) { (-6).dp.toPx() }
 
     Box(
         modifier = modifier
@@ -575,75 +577,87 @@ internal fun HandheldRetroDock(
             )
         }
 
-        // 3 equal tab slots; whichever tab is active rises above the dock rail
+        // 3 equal tab slots; active tab rises via GPU graphicsLayer with zero ripple & zero IntrinsicSize
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-            dockTabs.forEach { (route, label, iconKey) ->
+            DOCK_TABS.forEach { (route, label, iconKey) ->
                 val isSelected = selectedTab == route
-                val liftOffset by animateDpAsState(
-                    targetValue = if (isSelected) (-6).dp else 0.dp,
-                    animationSpec = tween(durationMillis = 120),
+                val translationY by animateFloatAsState(
+                    targetValue = if (isSelected) liftPx else 0f,
+                    animationSpec = tween(durationMillis = 90),
                     label = "DockTabLift_$iconKey"
                 )
                 val contentTint = if (isSelected) colors.onPrimary else colors.textPrimary
+                val interactionSource = remember(iconKey) { MutableInteractionSource() }
 
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .offset(y = liftOffset)
+                        .graphicsLayer { this.translationY = translationY }
                         .padding(horizontal = 2.dp)
                         .defaultMinSize(minHeight = 58.dp)
-                        .height(IntrinsicSize.Min)
                         .semantics { selected = isSelected }
-                        .clickable(role = Role.Tab) { onSelectTab(route) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .padding(top = ledgeHeight)
-                                .clip(activeKeyShape)
-                                .background(colors.surfaceLedge)
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = if (isSelected) ledgeHeight else 5.dp)
-                            .then(
-                                if (isSelected) {
-                                    Modifier
-                                        .clip(activeKeyShape)
-                                        .background(colors.primary)
-                                        .border(2.dp, colors.inkBorder, activeKeyShape)
-                                        .padding(vertical = 8.dp)
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .padding(vertical = 7.dp)
-                                }
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        when (iconKey) {
-                            "tasks" -> TasksIcon(size = 20.dp, tint = contentTint)
-                            "cafe" -> CafeCupIcon(size = 22.dp, tint = contentTint)
-                            else -> StatsChartIcon(size = 20.dp, tint = contentTint)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab
+                        ) {
+                            if (!isSelected) onSelectTab(route)
                         }
-                        Text(
-                            text = label,
-                            style = typography.labelBadge,
-                            color = contentTint,
-                            maxLines = 1
-                        )
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .drawBehind {
+                                        val corner = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                                        val ledge = ledgeHeight.toPx()
+                                        val cardH = (size.height - ledge).coerceAtLeast(0f)
+                                        val stroke = 2.dp.toPx()
+                                        drawRoundRect(
+                                            color = colors.surfaceLedge,
+                                            topLeft = Offset(0f, ledge),
+                                            size = Size(size.width, cardH),
+                                            cornerRadius = corner
+                                        )
+                                        drawRoundRect(
+                                            color = colors.primary,
+                                            topLeft = Offset.Zero,
+                                            size = Size(size.width, cardH),
+                                            cornerRadius = corner
+                                        )
+                                        drawRoundRect(
+                                            color = colors.inkBorder,
+                                            topLeft = Offset(stroke / 2f, stroke / 2f),
+                                            size = Size(
+                                                (size.width - stroke).coerceAtLeast(0f),
+                                                (cardH - stroke).coerceAtLeast(0f)
+                                            ),
+                                            cornerRadius = corner,
+                                            style = Stroke(width = stroke)
+                                        )
+                                    }
+                                    .padding(top = 8.dp, bottom = 11.dp)
+                            } else {
+                                Modifier.padding(top = 7.dp, bottom = 12.dp)
+                            }
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+                ) {
+                    when (iconKey) {
+                        "tasks" -> TasksIcon(size = 20.dp, tint = contentTint)
+                        "cafe" -> CafeCupIcon(size = 22.dp, tint = contentTint)
+                        else -> StatsChartIcon(size = 20.dp, tint = contentTint)
                     }
+                    Text(
+                        text = label,
+                        style = typography.labelBadge,
+                        color = contentTint,
+                        maxLines = 1
+                    )
                 }
             }
         }

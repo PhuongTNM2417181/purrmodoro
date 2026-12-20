@@ -13,10 +13,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -832,7 +834,9 @@ private fun StickyBottomActionBar(
 
             else -> {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     PurrButton(
@@ -844,14 +848,18 @@ private fun StickyBottomActionBar(
                             }
                         },
                         variant = PurrButtonVariant.Outline,
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         Text(
                             text = if (uiState.timerStatus == TimerStatus.RUNNING) {
                                 "PAUSE"
                             } else {
                                 "RESUME"
-                            }
+                            },
+                            textAlign = TextAlign.Center
                         )
                     }
 
@@ -860,9 +868,15 @@ private fun StickyBottomActionBar(
                             PurrButton(
                                 onClick = { onEvent(FocusSessionEvent.OnSkipBreak) },
                                 variant = PurrButtonVariant.Outline,
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
-                                Text(text = "SKIP BREAK")
+                                Text(
+                                    text = "SKIP BREAK",
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
 
@@ -870,9 +884,15 @@ private fun StickyBottomActionBar(
                             PurrButton(
                                 onClick = { onEvent(FocusSessionEvent.OnCancel) },
                                 variant = PurrButtonVariant.Outline,
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
-                                Text(text = "CANCEL (${uiState.graceSecondsLeft}s)")
+                                Text(
+                                    text = "CANCEL (${uiState.graceSecondsLeft}s)",
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
 
@@ -880,9 +900,15 @@ private fun StickyBottomActionBar(
                             PurrButton(
                                 onClick = { onEvent(FocusSessionEvent.OnRequestGiveUp) },
                                 variant = PurrButtonVariant.Danger,
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             ) {
-                                Text(text = "GIVE UP")
+                                Text(
+                                    text = "GIVE UP",
+                                    textAlign = TextAlign.Center
+                                )
                             }
                         }
                     }
@@ -939,22 +965,36 @@ private fun GiveUpWarningDialog(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 PurrButton(
                     onClick = onDismiss,
                     variant = PurrButtonVariant.Outline,
-                    modifier = Modifier.weight(1f)
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 ) {
-                    Text(text = "KEEP GOING")
+                    Text(
+                        text = "KEEP GOING",
+                        textAlign = TextAlign.Center
+                    )
                 }
                 PurrButton(
                     onClick = onConfirm,
                     variant = PurrButtonVariant.Danger,
-                    modifier = Modifier.weight(1f)
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 ) {
-                    Text(text = "GIVE UP")
+                    Text(
+                        text = "GIVE UP",
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

@@ -30,6 +30,11 @@ data class TimerPreferences(
     val defaultBreakMinutes: Int = 5
 )
 
+data class TaskBonusQuotaPrefs(
+    val date: String? = null,
+    val count: Int = 0
+)
+
 class UserPrefsDataStore(private val context: Context) {
 
     private object Keys {
@@ -45,6 +50,9 @@ class UserPrefsDataStore(private val context: Context) {
 
         val DEFAULT_FOCUS_MINUTES = intPreferencesKey("default_focus_minutes")
         val DEFAULT_BREAK_MINUTES = intPreferencesKey("default_break_minutes")
+
+        val TASK_BONUS_QUOTA_DATE = stringPreferencesKey("task_bonus_quota_date")
+        val TASK_BONUS_QUOTA_COUNT = intPreferencesKey("task_bonus_quota_count")
     }
 
     val timerState: Flow<TimerPersistedState> = context.dataStore.data.map { prefs ->
@@ -65,6 +73,13 @@ class UserPrefsDataStore(private val context: Context) {
         TimerPreferences(
             defaultFocusMinutes = prefs[Keys.DEFAULT_FOCUS_MINUTES] ?: 25,
             defaultBreakMinutes = prefs[Keys.DEFAULT_BREAK_MINUTES] ?: 5
+        )
+    }
+
+    val taskBonusQuota: Flow<TaskBonusQuotaPrefs> = context.dataStore.data.map { prefs ->
+        TaskBonusQuotaPrefs(
+            date = prefs[Keys.TASK_BONUS_QUOTA_DATE],
+            count = prefs[Keys.TASK_BONUS_QUOTA_COUNT] ?: 0
         )
     }
 
@@ -103,6 +118,19 @@ class UserPrefsDataStore(private val context: Context) {
     suspend fun setDefaultBreakMinutes(minutes: Int) {
         context.dataStore.edit { prefs ->
             prefs[Keys.DEFAULT_BREAK_MINUTES] = minutes
+        }
+    }
+
+    suspend fun recordTaskBonusClaimed(localDate: String, newCount: Int) {
+        context.dataStore.edit { prefs ->
+            val existingDate = prefs[Keys.TASK_BONUS_QUOTA_DATE]
+            val existingCount = if (existingDate == localDate) {
+                prefs[Keys.TASK_BONUS_QUOTA_COUNT] ?: 0
+            } else {
+                0
+            }
+            prefs[Keys.TASK_BONUS_QUOTA_DATE] = localDate
+            prefs[Keys.TASK_BONUS_QUOTA_COUNT] = maxOf(existingCount, newCount).coerceAtLeast(0)
         }
     }
 

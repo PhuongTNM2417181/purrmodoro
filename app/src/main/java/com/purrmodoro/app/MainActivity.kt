@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,6 +24,8 @@ import com.purrmodoro.app.core.platform.android.TimerForegroundService
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.feature.cafe.ui.CafeScreen
+import com.purrmodoro.app.feature.cafe.ui.CatHealthModal
+import com.purrmodoro.app.feature.cafe.ui.UnifiedCafeDrawer
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeDrawerTab
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeTimerSnapshot
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
@@ -31,6 +34,10 @@ import com.purrmodoro.app.feature.pomodoro.domain.TimerStatus
 import com.purrmodoro.app.feature.pomodoro.ui.FocusSessionScreen
 import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionEvent
 import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionViewModel
+import com.purrmodoro.app.feature.tasks.ui.TasksScreen
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEffect
+import com.purrmodoro.app.feature.tasks.viewmodel.TasksViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
@@ -84,7 +91,43 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val cafeViewModel: CafeViewModel = viewModel(factory = cafeViewModelFactory)
-                val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
+
+                val tasksViewModelFactory = remember(appContainer) {
+                    object : ViewModelProvider.Factory {
+                        @Suppress("UNCHECKED_CAST")
+                        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                            if (modelClass.isAssignableFrom(TasksViewModel::class.java)) {
+                                return TasksViewModel(
+                                    taskRepository = appContainer.taskRepository,
+                                    taskSorter = appContainer.taskSorter,
+                                    localDateResolver = appContainer.localDateResolver,
+                                    clockProvider = appContainer.clockProvider
+                                ) as T
+                            }
+                            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+                        }
+                    }
+                }
+                val tasksViewModel: TasksViewModel = viewModel(factory = tasksViewModelFactory)
+
+                LaunchedEffect(tasksViewModel, navController) {
+                    tasksViewModel.effects.collect { effect ->
+                        when (effect) {
+                            is TasksUiEffect.NavigateToFocusTask -> {
+                                navController.navigate(
+                                    PurrmodoroRoute.FocusSession.createRoute(effect.taskId)
+                                )
+                            }
+                            TasksUiEffect.NavigateToActiveFocus -> {
+                                navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
+                            }
+                        }
+                    }
+                }
+
+                val onOpenCafeShop: () -> Unit = {
+                    cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
+                }
 
                 val focusViewModelFactory = remember(appContainer) {
                     object : ViewModelProvider.Factory {
@@ -157,22 +200,29 @@ class MainActivity : ComponentActivity() {
                     navController = navController,
                     coinBalance = walletBalance,
                     activeTimerBanner = activeTimerBanner,
-                    onCoinClick = {
-                        navController.navigate(PurrmodoroRoute.Cafe.route) {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                        cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
+                    onCoinClick = onOpenCafeShop,
+                    tasksContent = { activeTimer, _, onReturnToTimer ->
+                        val tasksUiState by tasksViewModel.uiState.collectAsStateWithLifecycle()
+                        TasksScreen(
+                            uiState = tasksUiState,
+                            coinBalance = walletBalance,
+                            onCoinClick = onOpenCafeShop,
+                            activeTimer = activeTimer,
+                            taskEditorState = tasksViewModel.taskEditorState,
+                            tagEditorState = tasksViewModel.tagEditorState,
+                            localDateResolver = appContainer.localDateResolver,
+                            onEvent = tasksViewModel::onEvent,
+                            onOpenActiveFocus = onReturnToTimer
+                        )
                     },
                     cafeContent = { onStartFocus, onNavigateToStats ->
+                        val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
                         CafeScreen(
                             uiState = cafeUiState,
                             onEvent = cafeViewModel::onEvent,
                             onNavigateToStats = onNavigateToStats,
-                            onStartFocus = onStartFocus
+                            onStartFocus = onStartFocus,
+                            renderSharedModals = false
                         )
                     },
                     focusSessionContent = { taskId, onBackToCafe ->
@@ -195,6 +245,9 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 )
+
+                // Hoisted Cafe Drawer & Health Modal so CoinBadge opens Shop over ANY active tab
+                CafeGlobalModalsHost(cafeViewModel = cafeViewModel)
             }
         }
     }
@@ -210,5 +263,35 @@ class MainActivity : ComponentActivity() {
             pendingOpenFocusCounter.intValue += 1
             intent.removeExtra(TimerForegroundService.EXTRA_OPEN_FOCUS_SESSION)
         }
+    }
+}
+
+private const val GLOBAL_CAFE_FEEDBACK_DISMISS_MS = 2_500L
+
+@Composable
+private fun CafeGlobalModalsHost(cafeViewModel: CafeViewModel) {
+    val cafeUiState by cafeViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(cafeUiState.feedbackMessage, cafeUiState.isDrawerOpen, cafeUiState.isHealthModalOpen) {
+        if (cafeUiState.feedbackMessage != null && (cafeUiState.isDrawerOpen || cafeUiState.isHealthModalOpen)) {
+            delay(GLOBAL_CAFE_FEEDBACK_DISMISS_MS)
+            cafeViewModel.onEvent(CafeUiEvent.OnConsumeFeedbackMessage)
+        }
+    }
+
+    if (cafeUiState.isDrawerOpen) {
+        UnifiedCafeDrawer(
+            uiState = cafeUiState,
+            onEvent = cafeViewModel::onEvent,
+            onDismiss = { cafeViewModel.onEvent(CafeUiEvent.OnDismissDrawer) }
+        )
+    }
+
+    if (cafeUiState.isHealthModalOpen) {
+        CatHealthModal(
+            uiState = cafeUiState,
+            onEvent = cafeViewModel::onEvent,
+            onDismiss = { cafeViewModel.onEvent(CafeUiEvent.OnDismissHealthModal) }
+        )
     }
 }
