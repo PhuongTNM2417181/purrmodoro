@@ -121,9 +121,12 @@ fun TaskCard(
             Checkbox(
                 checked = isCompleted,
                 onCheckedChange = null,
+                modifier = Modifier.graphicsLayer {
+                    alpha = if (isActivelyLinked && !isCompleted) 0.4f else 1f
+                },
                 colors = CheckboxDefaults.colors(
                     checkedColor = colors.secondary,
-                    uncheckedColor = colors.inkBorder,
+                    uncheckedColor = if (isActivelyLinked) colors.border else colors.inkBorder,
                     checkmarkColor = colors.onPrimary
                 )
             )
@@ -165,7 +168,10 @@ fun TaskCard(
                         text = tag.name,
                         containerColor = bg,
                         contentColor = fg,
-                        borderColor = colors.inkBorder.copy(alpha = 0.25f)
+                        borderColor = colors.inkBorder.copy(alpha = 0.25f),
+                        modifier = Modifier.graphicsLayer {
+                            alpha = if (isCompleted) 0.55f else 1f
+                        }
                     )
                 }
 
@@ -182,40 +188,43 @@ fun TaskCard(
                 )
 
                 if (isActivelyLinked) {
+                    val (linkedLabel, linkedColor) = when {
+                        linkedTimer?.isExpiredPendingClaim == true -> "FINISHED" to colors.hudStreak
+                        linkedTimer?.status == ActiveTimerStatus.PAUSED -> "PAUSED" to colors.textSecondary
+                        else -> "FOCUSING" to colors.primary
+                    }
                     Text(
-                        text = "• FOCUSING",
+                        text = linkedLabel,
                         style = typography.labelBadge,
-                        color = colors.primary,
+                        color = linkedColor,
                         maxLines = 1
-                    )
-                } else if (model.isOverdue) {
-                    TaskMetaBadge(
-                        text = "! OVERDUE",
-                        containerColor = colors.errorSick,
-                        contentColor = colors.onPrimary,
-                        borderColor = colors.inkBorder
                     )
                 }
             }
 
-            // Line 3 (optional): Frameless Deadline with tiny clock icon
+            // Line 3 (optional): Frameless Deadline with tiny clock/alert icon
             if (formattedDeadline != null) {
-                val deadlineColor = if (model.isOverdue && !isCompleted) {
-                    colors.errorSick
-                } else {
-                    colors.textSecondary
-                }
+                val isOverdueActive = model.isOverdue && !isCompleted
+                val deadlineColor = if (isOverdueActive) colors.errorSick else colors.textSecondary
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    TinyClockIcon(size = 13.dp, tint = deadlineColor)
+                    if (isOverdueActive) {
+                        TinyAlertIcon(
+                            size = 14.dp,
+                            tint = colors.errorSick,
+                            contentTint = colors.onPrimary
+                        )
+                    } else {
+                        TinyClockIcon(size = 13.dp, tint = deadlineColor)
+                    }
                     Text(
-                        text = formattedDeadline,
+                        text = if (isOverdueActive) "$formattedDeadline · Overdue" else formattedDeadline,
                         style = typography.bodyRegular.copy(
                             fontSize = 13.sp,
                             lineHeight = 16.sp,
-                            fontWeight = if (model.isOverdue && !isCompleted) FontWeight.SemiBold else FontWeight.Normal
+                            fontWeight = if (isOverdueActive) FontWeight.SemiBold else FontWeight.Normal
                         ),
                         color = deadlineColor,
                         maxLines = 1,
@@ -226,48 +235,63 @@ fun TaskCard(
 
             // Line 4 (conditional): Slim progress bar shown ONLY when > 0m focused (hidden at 0m!)
             if (!isCompleted && task.totalFocusedMinutes > 0) {
-                val targetMin = EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES
-                val progressText = when {
-                    task.completionBonusClaimed -> "${task.totalFocusedMinutes}m · Claimed"
-                    model.isOverdue -> "${task.totalFocusedMinutes}m · Overdue"
-                    task.totalFocusedMinutes < targetMin ->
-                        "${task.totalFocusedMinutes}/${targetMin}m (+${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c)"
-                    model.isFocusReady ->
-                        "${task.totalFocusedMinutes}/${targetMin}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c ready"
-                    else -> "${task.totalFocusedMinutes}/${targetMin}m · Cap reached"
-                }
-                val progressTextColor = when {
-                    model.isOverdue -> colors.errorSick
-                    model.isFocusReady -> colors.secondary
-                    else -> colors.textSecondary
-                }
-
-                Row(
-                    modifier = Modifier.padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TaskFocusProgressBar(
-                        focusedMinutes = task.totalFocusedMinutes,
-                        targetMinutes = targetMin,
-                        fillColor = when {
-                            model.isOverdue -> colors.errorSick
-                            model.isFocusReady -> colors.secondary
-                            else -> colors.primary
-                        },
-                        trackColor = colors.surfaceSubtle,
-                        borderColor = colors.border,
-                        modifier = Modifier
-                            .width(80.dp)
-                            .height(7.dp)
-                    )
+                if (model.isOverdue) {
                     Text(
-                        text = progressText,
-                        style = typography.labelBadge,
-                        color = progressTextColor,
+                        text = "${task.totalFocusedMinutes}m focused · No bonus",
+                        style = typography.bodyRegular.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                } else {
+                    val targetMin = EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES
+                    val progressText = when {
+                        task.completionBonusClaimed -> "${task.totalFocusedMinutes}m · Claimed"
+                        task.totalFocusedMinutes < targetMin ->
+                            "${task.totalFocusedMinutes}/${targetMin}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c"
+                        model.isFocusReady ->
+                            "${task.totalFocusedMinutes}/${targetMin}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c ready"
+                        else -> "${task.totalFocusedMinutes}m · Daily cap"
+                    }
+                    val progressFillColor = when {
+                        task.completionBonusClaimed -> colors.textSecondary.copy(alpha = 0.55f)
+                        task.totalFocusedMinutes < targetMin -> colors.primary
+                        model.isFocusReady -> colors.secondary
+                        else -> colors.textSecondary.copy(alpha = 0.55f)
+                    }
+                    val progressTextColor = if (model.isFocusReady && !task.completionBonusClaimed) {
+                        colors.secondary
+                    } else {
+                        colors.textSecondary
+                    }
+
+                    Row(
+                        modifier = Modifier.padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TaskFocusProgressBar(
+                            focusedMinutes = task.totalFocusedMinutes,
+                            targetMinutes = targetMin,
+                            fillColor = progressFillColor,
+                            trackColor = colors.surfaceSubtle,
+                            borderColor = colors.border,
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(6.dp)
+                        )
+                        Text(
+                            text = progressText,
+                            style = typography.bodyRegular.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = progressTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             } else if (isCompleted && (task.completionBonusClaimed || task.totalFocusedMinutes > 0)) {
                 Text(
@@ -339,6 +363,39 @@ private fun TinyClockIcon(
             end = Offset(center.x + radius * 0.45f, center.y + radius * 0.15f),
             strokeWidth = strokePx,
             cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun TinyAlertIcon(
+    size: Dp,
+    tint: Color,
+    contentTint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val radius = this.size.minDimension / 2f
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        drawCircle(
+            color = tint,
+            radius = radius,
+            center = center
+        )
+        val strokePx = 1.6.dp.toPx()
+        // Exclamation stem
+        drawLine(
+            color = contentTint,
+            start = Offset(center.x, center.y - radius * 0.45f),
+            end = Offset(center.x, center.y + radius * 0.12f),
+            strokeWidth = strokePx,
+            cap = StrokeCap.Round
+        )
+        // Exclamation dot
+        drawCircle(
+            color = contentTint,
+            radius = strokePx * 0.55f,
+            center = Offset(center.x, center.y + radius * 0.46f)
         )
     }
 }

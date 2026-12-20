@@ -170,7 +170,9 @@ fun InlineTaskTimerPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
     ) {
-        CafeCupIcon(size = 16.dp, tint = contentColor)
+        if (!isPaused || isExpiredPendingClaim) {
+            CafeCupIcon(size = 16.dp, tint = contentColor)
+        }
         Text(
             text = text,
             style = typography.labelBadge,
