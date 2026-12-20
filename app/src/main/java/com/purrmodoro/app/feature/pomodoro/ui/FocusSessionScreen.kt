@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
+import com.purrmodoro.app.core.ui.TagColorUtils
 import com.purrmodoro.app.core.ui.components.CatHpBar
 import com.purrmodoro.app.core.ui.components.CatSprite
 import com.purrmodoro.app.core.ui.components.PurrButton
@@ -255,7 +256,8 @@ private fun ActiveTaskBannerSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (!linkedTask.tagName.isNullOrBlank()) {
-                        val tagBg = parseOptionalHexColor(linkedTask.tagColorHex)
+                        val tagBg = linkedTask.tagColorHex
+                            ?.let(TagColorUtils::parseTagHexColor)
                             ?.copy(alpha = 0.22f)
                             ?: colors.surfaceSubtle
                         Surface(
@@ -999,12 +1001,6 @@ private fun GiveUpWarningDialog(
             }
         }
     }
-}
-
-private fun parseOptionalHexColor(hex: String?): Color? {
-    val clean = hex?.trim()?.takeIf { it.startsWith("#") } ?: return null
-    val parsed = runCatching { android.graphics.Color.parseColor(clean) }.getOrNull() ?: return null
-    return Color(parsed)
 }
 
 @Preview(showBackground = true)

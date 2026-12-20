@@ -33,6 +33,7 @@ interface PomodoroRepository {
     fun observeTaskSummary(taskId: Long): Flow<FocusTaskSummary?>
     suspend fun getTaskSummary(taskId: Long): FocusTaskSummary?
     suspend fun recordSession(record: FocusSessionRecord): Long
+    suspend fun hasCompletedSessionForStartTime(mode: SessionMode, startTimeEpochMs: Long): Boolean
     suspend fun addTaskFocusedMinutes(taskId: Long, minutes: Int)
     suspend fun getCompletedFocusDates(): List<String>
 }

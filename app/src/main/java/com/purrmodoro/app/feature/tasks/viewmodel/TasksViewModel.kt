@@ -104,11 +104,6 @@ class TasksViewModel(
             TaskCardUiModel(
                 task = task,
                 isOverdue = isOverdue,
-                bonusStatusText = buildBonusStatusText(
-                    task = task,
-                    isOverdue = isOverdue,
-                    dailyBonusCount = snapshot.dailyBonusCount
-                ),
                 isFocusReady = isFocusReady,
                 isLockedByActiveTimer = isLocked
             )
@@ -159,8 +154,7 @@ class TasksViewModel(
                     title = task.title,
                     selectedTagId = task.tag?.tagId,
                     priority = task.priority,
-                    deadlineEpochMs = task.deadlineEpochMs,
-                    originalDeadlineEpochMs = task.deadlineEpochMs
+                    deadlineEpochMs = task.deadlineEpochMs
                 )
             }
 
@@ -428,31 +422,6 @@ class TasksViewModel(
             if (_tagEditorState.value?.editingTagId == target.tagId) {
                 _tagEditorState.value = null
             }
-        }
-    }
-
-    private fun buildBonusStatusText(
-        task: TaskItem,
-        isOverdue: Boolean,
-        dailyBonusCount: Int
-    ): String {
-        if (task.status == TaskStatus.COMPLETED) {
-            return if (task.completionBonusClaimed) {
-                "Bonus claimed (+${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c)"
-            } else {
-                "Completed · ${task.totalFocusedMinutes}m focused"
-            }
-        }
-
-        return when {
-            task.completionBonusClaimed -> "Bonus already claimed"
-            isOverdue -> "Overdue · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c bonus unavailable"
-            task.totalFocusedMinutes < EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES ->
-                "${task.totalFocusedMinutes}/${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m to unlock +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c"
-            dailyBonusCount >= EconomyConfig.TASK_DAILY_BONUS_CAP ->
-                "Focused ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m · Daily bonus cap (${EconomyConfig.TASK_DAILY_BONUS_CAP}/${EconomyConfig.TASK_DAILY_BONUS_CAP}) reached"
-            else ->
-                "Focused ≥${EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c ready"
         }
     }
 

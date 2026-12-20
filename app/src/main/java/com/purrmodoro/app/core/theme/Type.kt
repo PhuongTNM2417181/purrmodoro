@@ -28,7 +28,10 @@ data class PurrmodoroTypography(
     val headlineScreen: TextStyle,
     val titleCard: TextStyle,
     val bodyRegular: TextStyle,
+    val bodySmall: TextStyle,
+    val bodySmallBold: TextStyle,
     val labelBadge: TextStyle,
+    val labelMicro: TextStyle,
     val buttonLabel: TextStyle
 )
 
@@ -58,11 +61,29 @@ val DefaultPurrmodoroTypography = PurrmodoroTypography(
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
+    bodySmall = TextStyle(
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    bodySmallBold = TextStyle(
+        fontFamily = PlusJakartaSansFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
     labelBadge = TextStyle(
         fontFamily = SilkscreenFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         lineHeight = 15.sp
+    ),
+    labelMicro = TextStyle(
+        fontFamily = SilkscreenFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 9.sp,
+        lineHeight = 12.sp
     ),
     buttonLabel = TextStyle(
         fontFamily = SilkscreenFontFamily,

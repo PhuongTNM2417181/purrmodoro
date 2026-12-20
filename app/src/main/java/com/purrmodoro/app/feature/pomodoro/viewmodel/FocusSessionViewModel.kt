@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.purrmodoro.app.core.platform.ClockProvider
 import com.purrmodoro.app.data.local.datastore.TimerPreferences
+import com.purrmodoro.app.domain.common.StreakCalculator
+import com.purrmodoro.app.domain.common.TimerFormatter
 import com.purrmodoro.app.domain.economy.CoinRewardCalculator
 import com.purrmodoro.app.domain.economy.CompanionEligibilityPolicy
 import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
@@ -44,6 +46,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -69,7 +72,8 @@ private data class TimerTickSample(
     val remainingMs: Long,
     val activeElapsedMs: Long,
     val isInGracePeriod: Boolean,
-    val isExpiredPendingClaim: Boolean
+    val isExpiredPendingClaim: Boolean,
+    val shouldAutoComplete: Boolean = false
 )
 
 private data class EconomyAndCatsData(
@@ -116,11 +120,9 @@ class FocusSessionViewModel(
                     val elapsed = snapshot.activeElapsedMs(now)
                     val inGrace = snapshot.isInGracePeriod(now)
                     val expired = snapshot.isExpiredPendingClaim(now)
-                    emit(TimerTickSample(snapshot, remaining, elapsed, inGrace, expired))
+                    val shouldAutoComplete = expired && sawUnexpiredTick && isFocusScreenVisible.value
+                    emit(TimerTickSample(snapshot, remaining, elapsed, inGrace, expired, shouldAutoComplete))
                     if (expired) {
-                        if (sawUnexpiredTick && isFocusScreenVisible.value) {
-                            viewModelScope.launch { completeActiveSession() }
-                        }
                         break
                     }
                     sawUnexpiredTick = true
@@ -140,6 +142,10 @@ class FocusSessionViewModel(
                     )
                 )
             }
+        }
+    }.onEach { sample ->
+        if (sample.shouldAutoComplete) {
+            viewModelScope.launch { completeActiveSession() }
         }
     }
 
@@ -380,11 +386,15 @@ class FocusSessionViewModel(
                         ?.takeIf { id -> healthyCats.any { it.ownedCatId == id } }
                         ?: currentSnapshot.selectedCompanionCatId
                             ?.takeIf { id -> healthyCats.any { it.ownedCatId == id } }
-                        ?: healthyCats.first().ownedCatId
+                        ?: healthyCats.firstOrNull()?.ownedCatId
 
-                    val requestedBait = draft.draftBaitTier
-                        .takeIf { it in eligibility.allowedBaitTiers }
-                        ?: BaitTier.NONE
+                    val requestedBait = if (companionCatId == null) {
+                        BaitTier.NONE
+                    } else {
+                        draft.draftBaitTier
+                            .takeIf { it in eligibility.allowedBaitTiers }
+                            ?: BaitTier.NONE
+                    }
 
                     if (requestedBait != BaitTier.NONE) {
                         val baitInventoryItem = storeInventory.firstOrNull {
@@ -572,6 +582,13 @@ class FocusSessionViewModel(
             val localDate = localDateProvider(endTime)
             val plannedMinutes = (current.plannedDurationSec / 60).coerceAtLeast(1)
 
+            // Idempotency guard: prevent double coins/gacha/records if process died before clearing DataStore.
+            if (pomodoroRepository.hasCompletedSessionForStartTime(current.mode, startTime)) {
+                timerSessionManager.completeSession()
+                draftState.update { it.copy(isGiveUpDialogOpen = false) }
+                return@withLock
+            }
+
             if (current.mode == SessionMode.BREAK) {
                 pomodoroRepository.recordSession(
                     FocusSessionRecord(
@@ -616,7 +633,7 @@ class FocusSessionViewModel(
             )
 
             val completedDates = pomodoroRepository.getCompletedFocusDates()
-            val streakDays = calculateLocalDateStreak(completedDates + localDate, localDate)
+            val streakDays = StreakCalculator.calculateLocalDateStreak(completedDates + localDate, localDate)
 
             val ownedCatIds = cafeRepository.getOwnedCats().map { it.catId }.toSet()
             val debugOverride = if (isSoloRecoveryMode) {
@@ -630,6 +647,23 @@ class FocusSessionViewModel(
                 ownedCatIds = ownedCatIds,
                 isSoloRecoveryMode = isSoloRecoveryMode,
                 debugOverride = debugOverride
+            )
+
+            // Record the completed session before crediting rewards so mid-claim crashes are idempotent.
+            pomodoroRepository.recordSession(
+                FocusSessionRecord(
+                    taskId = current.linkedTaskId,
+                    itemId = current.consumedBaitItemId,
+                    catId = gachaResult.rolledSpecies?.catId,
+                    mode = SessionMode.FOCUS,
+                    outcomeStatus = SessionOutcomeStatus.COMPLETED,
+                    plannedDurationSec = current.plannedDurationSec,
+                    actualDurationSec = current.plannedDurationSec,
+                    startTimeEpochMs = startTime,
+                    endTimeEpochMs = endTime,
+                    localDate = localDate,
+                    fishCoinsEarned = coinsEarned
+                )
             )
 
             val gachaOutcome = if (isSoloRecoveryMode) {
@@ -676,21 +710,6 @@ class FocusSessionViewModel(
 
             val linkedTaskTitle = current.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
             economyRepository.creditFocusCoins(coinsEarned)
-            pomodoroRepository.recordSession(
-                FocusSessionRecord(
-                    taskId = current.linkedTaskId,
-                    itemId = current.consumedBaitItemId,
-                    catId = gachaResult.rolledSpecies?.catId,
-                    mode = SessionMode.FOCUS,
-                    outcomeStatus = SessionOutcomeStatus.COMPLETED,
-                    plannedDurationSec = current.plannedDurationSec,
-                    actualDurationSec = current.plannedDurationSec,
-                    startTimeEpochMs = startTime,
-                    endTimeEpochMs = endTime,
-                    localDate = localDate,
-                    fishCoinsEarned = coinsEarned
-                )
-            )
             if (current.linkedTaskId != null) {
                 pomodoroRepository.addTaskFocusedMinutes(current.linkedTaskId, plannedMinutes)
             }
@@ -879,7 +898,7 @@ class FocusSessionViewModel(
             plannedMinutes = plannedMinutes,
             remainingMs = remainingMs,
             progressFraction = progressFraction,
-            formattedRemaining = formatTimerMillis(remainingMs),
+            formattedRemaining = TimerFormatter.formatMillis(remainingMs),
             isInGracePeriod = tick.isInGracePeriod,
             graceSecondsLeft = graceSecondsLeft,
             isExpiredPendingClaim = tick.isExpiredPendingClaim,
@@ -939,78 +958,5 @@ class FocusSessionViewModel(
             "Bait is locked to None in Solo Recovery Mode until at least one cat is cured."
         internal const val BREAK_FINISHED_NOTICE =
             "Break finished! Ready for your next focus session."
-
-        internal fun formatTimerMillis(millis: Long): String {
-            val totalSeconds = (millis / 1_000L).coerceAtLeast(0L)
-            val minutes = totalSeconds / 60L
-            val seconds = totalSeconds % 60L
-            return "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-        }
-
-        internal fun calculateLocalDateStreak(
-            completedDates: List<String>,
-            todayIsoDate: String
-        ): Int {
-            val today = parseIsoDate(todayIsoDate) ?: return 0
-            val validDates = completedDates
-                .mapNotNull(::parseIsoDate)
-                .filter { it <= today }
-                .toSet()
-
-            var cursor = when {
-                today in validDates -> today
-                today.previousDay() in validDates -> today.previousDay()
-                else -> return 0
-            }
-
-            var streak = 0
-            while (cursor in validDates) {
-                streak += 1
-                cursor = cursor.previousDay()
-            }
-            return streak
-        }
-
-        private data class SimpleLocalDate(
-            val year: Int,
-            val month: Int,
-            val day: Int
-        ) : Comparable<SimpleLocalDate> {
-            override fun compareTo(other: SimpleLocalDate): Int {
-                if (year != other.year) return year.compareTo(other.year)
-                if (month != other.month) return month.compareTo(other.month)
-                return day.compareTo(other.day)
-            }
-
-            fun previousDay(): SimpleLocalDate {
-                return when {
-                    day > 1 -> copy(day = day - 1)
-                    month > 1 -> {
-                        val prevMonth = month - 1
-                        SimpleLocalDate(year, prevMonth, daysInMonth(year, prevMonth))
-                    }
-
-                    else -> SimpleLocalDate(year - 1, 12, 31)
-                }
-            }
-        }
-
-        private fun parseIsoDate(raw: String): SimpleLocalDate? {
-            val parts = raw.trim().split("-")
-            if (parts.size != 3) return null
-            val year = parts[0].toIntOrNull() ?: return null
-            val month = parts[1].toIntOrNull() ?: return null
-            val day = parts[2].toIntOrNull() ?: return null
-            if (month !in 1..12) return null
-            if (day !in 1..daysInMonth(year, month)) return null
-            return SimpleLocalDate(year, month, day)
-        }
-
-        private fun daysInMonth(year: Int, month: Int): Int = when (month) {
-            1, 3, 5, 7, 8, 10, 12 -> 31
-            4, 6, 9, 11 -> 30
-            2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
-            else -> 0
-        }
     }
 }

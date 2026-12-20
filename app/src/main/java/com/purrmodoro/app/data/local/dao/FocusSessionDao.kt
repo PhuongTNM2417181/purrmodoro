@@ -26,6 +26,12 @@ interface FocusSessionDao {
     )
     fun observeByDateRange(startDate: String, endDate: String): Flow<List<FocusSessionEntity>>
 
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM FocusSession " +
+            "WHERE mode = :mode AND outcome_status = 'COMPLETED' AND start_time = :startTimeEpochMs)"
+    )
+    suspend fun hasCompletedSessionForStartTime(mode: String, startTimeEpochMs: Long): Boolean
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(session: FocusSessionEntity): Long
 }
