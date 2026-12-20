@@ -59,8 +59,7 @@ private fun previewTaskModel(
     completionBonusClaimed: Boolean = false,
     isOverdue: Boolean = false,
     isFocusReady: Boolean = false,
-    isLockedByActiveTimer: Boolean = false,
-    bonusStatusText: String = ""
+    isLockedByActiveTimer: Boolean = false
 ): TaskCardUiModel = TaskCardUiModel(
     task = TaskItem(
         taskId = id,
@@ -76,7 +75,6 @@ private fun previewTaskModel(
         completedTimeEpochMs = if (status == TaskStatus.COMPLETED) PREVIEW_FUTURE_DEADLINE_MS else null
     ),
     isOverdue = isOverdue,
-    bonusStatusText = bonusStatusText,
     isFocusReady = isFocusReady,
     isLockedByActiveTimer = isLockedByActiveTimer
 )

@@ -1,16 +1,13 @@
 package com.purrmodoro.app.feature.cafe.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +29,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.FilterQuality
@@ -64,10 +59,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
-import com.purrmodoro.app.core.ui.components.AnimatedOverlaySprite
 import com.purrmodoro.app.core.ui.components.CatHpBar
 import com.purrmodoro.app.core.ui.components.CatSprite
 import com.purrmodoro.app.core.ui.components.FlameIcon
@@ -91,10 +87,10 @@ import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiState
 import com.purrmodoro.app.feature.cafe.viewmodel.PetReactionState
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private const val CAFE_FEEDBACK_AUTO_DISMISS_MS = 2_500L
+private const val CAFE_CLOCK_REFRESH_INTERVAL_MS = 60_000L
 private const val CAT_BASE_SPRITE_PIXELS = 32f
 private val EMPTY_SLOT_DASH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
 
@@ -107,8 +103,32 @@ fun CafeScreen(
     modifier: Modifier = Modifier,
     renderSharedModals: Boolean = true
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     LaunchedEffect(Unit) {
         onEvent(CafeUiEvent.OnEnterCafe)
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(CAFE_CLOCK_REFRESH_INTERVAL_MS)
+            onEvent(CafeUiEvent.OnRefreshClock)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        var skipInitialResume = true
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (skipInitialResume) {
+                    skipInitialResume = false
+                } else {
+                    onEvent(CafeUiEvent.OnRefreshClock)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(uiState.feedbackMessage) {
@@ -463,7 +483,7 @@ private fun OccupiedCafeSlotNode(
             ) {
                 Text(
                     text = cat.species.name,
-                    style = typography.bodyRegular.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                    style = typography.bodySmall,
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -471,7 +491,7 @@ private fun OccupiedCafeSlotNode(
                 if (isSick) {
                     Text(
                         text = "SICK",
-                        style = typography.labelBadge.copy(fontSize = 9.sp, lineHeight = 12.sp),
+                        style = typography.labelMicro,
                         color = colors.errorSick,
                         maxLines = 1
                     )

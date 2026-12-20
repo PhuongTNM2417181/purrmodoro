@@ -4,6 +4,7 @@ import com.purrmodoro.app.domain.economy.ForcedGachaOverride
 
 sealed interface CafeUiEvent {
     data object OnEnterCafe : CafeUiEvent
+    data object OnRefreshClock : CafeUiEvent
     data class OnTapCatInSlot(val slotNumber: Int) : CafeUiEvent
     data class OnTapEmptySlot(val slotNumber: Int) : CafeUiEvent
     data object OnOpenMenuDrawer : CafeUiEvent

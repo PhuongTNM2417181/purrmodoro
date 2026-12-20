@@ -220,6 +220,17 @@ class FocusSessionViewModelTest {
             return recordedSessions.size.toLong()
         }
 
+        override suspend fun hasCompletedSessionForStartTime(
+            mode: SessionMode,
+            startTimeEpochMs: Long
+        ): Boolean {
+            return recordedSessions.any {
+                it.mode == mode &&
+                    it.outcomeStatus == SessionOutcomeStatus.COMPLETED &&
+                    it.startTimeEpochMs == startTimeEpochMs
+            }
+        }
+
         val focusedMinuteAdditions = mutableListOf<Pair<Long, Int>>()
 
         override suspend fun addTaskFocusedMinutes(taskId: Long, minutes: Int) {
@@ -698,6 +709,56 @@ class FocusSessionViewModelTest {
 
         vm.onEvent(FocusSessionEvent.OnDismissCompletionModal)
         runCurrent()
+        assertNull(vm.uiState.value.completionModal)
+    }
+
+    @Test
+    fun claimExpiredRewardsIsIdempotentWhenSessionAlreadyRecorded() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 2_000_000L)
+        val startedAt = 400_000L
+        val economyRepo = FakeEconomyRepo(initialWallet = 100)
+        val pomodoroRepo = FakePomodoroRepo().apply {
+            recordedSessions.add(
+                FocusSessionRecord(
+                    taskId = null,
+                    itemId = null,
+                    catId = null,
+                    mode = SessionMode.FOCUS,
+                    outcomeStatus = SessionOutcomeStatus.COMPLETED,
+                    plannedDurationSec = 25 * 60,
+                    actualDurationSec = 25 * 60,
+                    startTimeEpochMs = startedAt,
+                    endTimeEpochMs = 1_900_000L,
+                    localDate = "2026-12-20",
+                    fishCoinsEarned = 25
+                )
+            )
+        }
+        val store = FakeTimerStateStore(
+            TimerPersistedState(
+                timerStatus = TimerStatus.RUNNING.name,
+                sessionMode = SessionMode.FOCUS.name,
+                endEpochMs = 1_900_000L,
+                plannedDurationSec = 25 * 60,
+                startedEpochMs = startedAt,
+                selectedCompanionCatId = 1L
+            )
+        )
+        val vm = createViewModel(
+            clock = clock,
+            store = store,
+            economyRepo = economyRepo,
+            pomodoroRepo = pomodoroRepo
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnClaimExpiredRewards)
+        runCurrent()
+
+        assertEquals(TimerStatus.IDLE, vm.uiState.value.timerStatus)
+        assertEquals(100, economyRepo.walletFlow.value)
+        assertEquals(1, pomodoroRepo.recordedSessions.size)
         assertNull(vm.uiState.value.completionModal)
     }
 }

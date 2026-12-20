@@ -38,12 +38,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.purrmodoro.app.core.navigation.ActiveTimerBannerState
 import com.purrmodoro.app.core.navigation.ActiveTimerStatus
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
@@ -141,12 +139,11 @@ fun TaskCard(
             // Line 1: Task Title
             Text(
                 text = task.title,
-                style = typography.titleCard.copy(
-                    fontSize = 17.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                ),
+                style = if (isCompleted) {
+                    typography.titleCard.copy(textDecoration = TextDecoration.LineThrough)
+                } else {
+                    typography.titleCard
+                },
                 color = if (isCompleted) colors.textSecondary else colors.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -221,11 +218,7 @@ fun TaskCard(
                     }
                     Text(
                         text = if (isOverdueActive) "$formattedDeadline · Overdue" else formattedDeadline,
-                        style = typography.bodyRegular.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 16.sp,
-                            fontWeight = if (isOverdueActive) FontWeight.SemiBold else FontWeight.Normal
-                        ),
+                        style = if (isOverdueActive) typography.bodySmallBold else typography.bodySmall,
                         color = deadlineColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -238,7 +231,7 @@ fun TaskCard(
                 if (model.isOverdue) {
                     Text(
                         text = "${task.totalFocusedMinutes}m focused · No bonus",
-                        style = typography.bodyRegular.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                        style = typography.bodySmall,
                         color = colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -282,11 +275,7 @@ fun TaskCard(
                         )
                         Text(
                             text = progressText,
-                            style = typography.bodyRegular.copy(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
+                            style = typography.bodySmallBold,
                             color = progressTextColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -300,7 +289,7 @@ fun TaskCard(
                     } else {
                         "${task.totalFocusedMinutes}m focused"
                     },
-                    style = typography.bodyRegular.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                    style = typography.bodySmall,
                     color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -13,7 +13,6 @@ import com.purrmodoro.app.domain.model.TaskValidationError
 data class TaskCardUiModel(
     val task: TaskItem,
     val isOverdue: Boolean,
-    val bonusStatusText: String,
     val isFocusReady: Boolean,
     val isLockedByActiveTimer: Boolean
 )
@@ -24,7 +23,6 @@ data class TaskEditorDraft(
     val selectedTagId: Long? = null,
     val priority: TaskPriority = TaskPriority.MEDIUM,
     val deadlineEpochMs: Long? = null,
-    val originalDeadlineEpochMs: Long? = null,
     val titleError: TaskValidationError? = null,
     val deadlineError: TaskValidationError? = null
 )

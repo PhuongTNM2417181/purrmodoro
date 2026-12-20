@@ -70,6 +70,13 @@ class RoomPomodoroRepository(
         )
     }
 
+    override suspend fun hasCompletedSessionForStartTime(
+        mode: com.purrmodoro.app.domain.model.SessionMode,
+        startTimeEpochMs: Long
+    ): Boolean {
+        return focusSessionDao.hasCompletedSessionForStartTime(mode.name, startTimeEpochMs)
+    }
+
     override suspend fun addTaskFocusedMinutes(taskId: Long, minutes: Int) {
         if (minutes > 0) {
             taskDao.addFocusedMinutes(taskId, minutes)

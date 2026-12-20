@@ -3,6 +3,8 @@ package com.purrmodoro.app.feature.cafe.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.purrmodoro.app.core.platform.ClockProvider
+import com.purrmodoro.app.domain.common.StreakCalculator
+import com.purrmodoro.app.domain.common.TimerFormatter
 import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
 import com.purrmodoro.app.domain.model.CafeSlotStatus
 import com.purrmodoro.app.domain.model.CatCatalog
@@ -87,7 +89,7 @@ class CafeViewModel(
                         CafeActiveTimerPill(
                             isRunning = true,
                             isBreak = snapshot.sessionMode == SESSION_MODE_BREAK,
-                            formattedRemaining = formatTimerMillis(remainingMs)
+                            formattedRemaining = TimerFormatter.formatMillis(remainingMs)
                         )
                     )
                     delay(TIMER_TICK_MS)
@@ -98,7 +100,7 @@ class CafeViewModel(
                 CafeActiveTimerPill(
                     isRunning = false,
                     isBreak = snapshot.sessionMode == SESSION_MODE_BREAK,
-                    formattedRemaining = formatTimerMillis(snapshot.pausedRemainingMs.coerceAtLeast(0L))
+                    formattedRemaining = TimerFormatter.formatMillis(snapshot.pausedRemainingMs.coerceAtLeast(0L))
                 )
             )
 
@@ -156,6 +158,7 @@ class CafeViewModel(
     fun onEvent(event: CafeUiEvent) {
         when (event) {
             CafeUiEvent.OnEnterCafe -> handleEnterCafe()
+            CafeUiEvent.OnRefreshClock -> todayLocalDateState.value = todayLocalDateProvider()
             is CafeUiEvent.OnTapCatInSlot -> handleTapCatInSlot(event.slotNumber)
             is CafeUiEvent.OnTapEmptySlot -> handleTapEmptySlot(event.slotNumber)
             CafeUiEvent.OnOpenMenuDrawer -> transientState.update {
@@ -445,77 +448,9 @@ class CafeViewModel(
         private const val TIMER_STATUS_PAUSED = "PAUSED"
         private const val SESSION_MODE_BREAK = "BREAK"
 
-        internal fun formatTimerMillis(millis: Long): String {
-            val totalSeconds = (millis / 1_000L).coerceAtLeast(0L)
-            val minutes = totalSeconds / 60L
-            val seconds = totalSeconds % 60L
-            return "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
-        }
-
         internal fun calculateLocalDateStreak(
             completedDates: List<String>,
             todayIsoDate: String
-        ): Int {
-            val today = parseIsoDate(todayIsoDate) ?: return 0
-            val validDates = completedDates
-                .mapNotNull(::parseIsoDate)
-                .filter { it <= today }
-                .toSet()
-
-            var cursor = when {
-                today in validDates -> today
-                today.previousDay() in validDates -> today.previousDay()
-                else -> return 0
-            }
-
-            var streak = 0
-            while (cursor in validDates) {
-                streak += 1
-                cursor = cursor.previousDay()
-            }
-            return streak
-        }
-
-        private data class SimpleLocalDate(
-            val year: Int,
-            val month: Int,
-            val day: Int
-        ) : Comparable<SimpleLocalDate> {
-            override fun compareTo(other: SimpleLocalDate): Int {
-                if (year != other.year) return year.compareTo(other.year)
-                if (month != other.month) return month.compareTo(other.month)
-                return day.compareTo(other.day)
-            }
-
-            fun previousDay(): SimpleLocalDate {
-                return when {
-                    day > 1 -> copy(day = day - 1)
-                    month > 1 -> {
-                        val prevMonth = month - 1
-                        SimpleLocalDate(year, prevMonth, daysInMonth(year, prevMonth))
-                    }
-
-                    else -> SimpleLocalDate(year - 1, 12, 31)
-                }
-            }
-        }
-
-        private fun parseIsoDate(raw: String): SimpleLocalDate? {
-            val parts = raw.trim().split("-")
-            if (parts.size != 3) return null
-            val year = parts[0].toIntOrNull() ?: return null
-            val month = parts[1].toIntOrNull() ?: return null
-            val day = parts[2].toIntOrNull() ?: return null
-            if (month !in 1..12) return null
-            if (day !in 1..daysInMonth(year, month)) return null
-            return SimpleLocalDate(year, month, day)
-        }
-
-        private fun daysInMonth(year: Int, month: Int): Int = when (month) {
-            1, 3, 5, 7, 8, 10, 12 -> 31
-            4, 6, 9, 11 -> 30
-            2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
-            else -> 0
-        }
+        ): Int = StreakCalculator.calculateLocalDateStreak(completedDates, todayIsoDate)
     }
 }
