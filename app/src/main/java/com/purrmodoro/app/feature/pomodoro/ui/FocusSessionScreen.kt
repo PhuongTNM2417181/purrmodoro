@@ -126,13 +126,6 @@ fun FocusSessionScreen(
                 }
             )
 
-            if (uiState.isExpiredPendingClaim) {
-                SessionFinishedBanner(
-                    sessionMode = uiState.sessionMode,
-                    onClaim = { onEvent(FocusSessionEvent.OnClaimExpiredRewards) }
-                )
-            }
-
             if (uiState.sessionMode == SessionMode.FOCUS && uiState.isSoloRecoveryMode) {
                 SoloRecoveryBanner(
                     canCureImmediately = uiState.canCureImmediately,
@@ -363,55 +356,6 @@ private fun NoticeBanner(
                 style = typography.labelBadge,
                 color = colors.primary
             )
-        }
-    }
-}
-
-@Composable
-private fun SessionFinishedBanner(
-    sessionMode: SessionMode,
-    onClaim: () -> Unit
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-
-    PurrCard(
-        active = true,
-        emphasized = true,
-        containerColor = colors.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "SESSION FINISHED · 00:00",
-                    style = typography.labelBadge,
-                    color = colors.primary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (sessionMode == SessionMode.FOCUS) {
-                        "Tap Claim Rewards to complete your Focus session."
-                    } else {
-                        "Your break is complete!"
-                    },
-                    style = typography.bodyRegular,
-                    color = colors.textPrimary
-                )
-            }
-            Spacer(modifier = Modifier.size(8.dp))
-            PurrButton(
-                onClick = onClaim,
-                variant = PurrButtonVariant.Accent,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                ledgeHeight = 3.dp
-            ) {
-                Text(text = if (sessionMode == SessionMode.FOCUS) "CLAIM" else "FINISH")
-            }
         }
     }
 }
