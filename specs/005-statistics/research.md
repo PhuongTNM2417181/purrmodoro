@@ -42,11 +42,11 @@
 
 ## D4 — Pure Compose `Canvas` Chart Scaling & Gesture Snapping
 
-- **Decision**: Render `FocusAreaLineChart` purely with Compose `Canvas` + `TextMeasurer` / layout axis labels, using clean integer Y-axis ceilings (`60`, `90`, `120`, `180`, `240`, ...) with 3 dashed `Border` gridlines (`0m`, `yAxisMax / 2`, `yAxisMax`), 7 weekday labels for `Week (7d)`, 6 evenly spaced `"MMM d"` labels (indices `0, 6, 12, 18, 24, 29`) for `Month (30d)`, and `detectTapGestures` + `detectHorizontalDragGestures` index snapping.
+- **Decision**: Render `FocusAreaLineChart` purely with Compose `Canvas` + `TextMeasurer` / layout axis labels, using clean integer Y-axis ceilings (`60`, `90`, `120`, `180`, `240`, ...) with 3 dashed `Border` gridlines (`0m`, `yAxisMax / 2`, `yAxisMax`), 7 weekday labels for `Week (7d)`, 3 evenly spaced `"MMM d"` labels at 15-day intervals (indices `0, 15, 29`) for `Month (30d)`, and `detectTapGestures` + `detectHorizontalDragGestures` index snapping.
 - **Rationale**:
   - Complies strictly with `constitution.md` ("Charts MUST be drawn using pure Compose `Canvas`").
   - `60` minimum Y-axis ceiling guarantees `yAxisMax / 2` is always an integer (`>= 30`), avoids divide-by-zero when all days are `0m`, and ensures a `0m` flat baseline sits cleanly on the X-axis.
-  - `6` ticks in `Month (30d)` prevent label collision on `360.dp` narrow phones.
+  - `3` ticks at 15-day intervals in `Month (30d)` prevent label collision on `360.dp` narrow phones.
 - **Alternatives considered**:
   - Drawing all `30` date labels in `Month (30d)`: Unreadable overlap on `360.dp` screens.
   - Third-party Android View charting libraries (`MPAndroidChart` / `Vico`): Disallowed by `constitution.md` for KMP/iOS readiness.

@@ -34,6 +34,8 @@ import com.purrmodoro.app.feature.pomodoro.domain.TimerStatus
 import com.purrmodoro.app.feature.pomodoro.ui.FocusSessionScreen
 import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionEvent
 import com.purrmodoro.app.feature.pomodoro.viewmodel.FocusSessionViewModel
+import com.purrmodoro.app.feature.stats.ui.StatsScreen
+import com.purrmodoro.app.feature.stats.viewmodel.StatsViewModel
 import com.purrmodoro.app.feature.tasks.ui.TasksScreen
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEffect
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksViewModel
@@ -69,7 +71,7 @@ class MainActivity : ComponentActivity() {
                                     cafeRepository = appContainer.cafeRepository,
                                     economyRepository = appContainer.economyRepository,
                                     debugGachaOverrideHolder = appContainer.debugGachaOverrideHolder,
-                                    completedFocusDatesFlow = appContainer.focusSessionDao
+                                    completedFocusDatesFlow = appContainer.statsRepository
                                         .observeCompletedFocusSessions()
                                         .map { sessions -> sessions.map { it.localDate } },
                                     clockProvider = appContainer.clockProvider,
@@ -109,6 +111,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val tasksViewModel: TasksViewModel = viewModel(factory = tasksViewModelFactory)
+
+                val statsViewModelFactory = remember(appContainer) {
+                    StatsViewModel.factory(
+                        statsRepository = appContainer.statsRepository,
+                        statsCalculator = appContainer.statsCalculator
+                    )
+                }
+                val statsViewModel: StatsViewModel = viewModel(factory = statsViewModelFactory)
 
                 LaunchedEffect(tasksViewModel, navController) {
                     tasksViewModel.effects.collect { effect ->
@@ -223,6 +233,13 @@ class MainActivity : ComponentActivity() {
                             onNavigateToStats = onNavigateToStats,
                             onStartFocus = onStartFocus,
                             renderSharedModals = false
+                        )
+                    },
+                    statsContent = { onStartFocus ->
+                        StatsScreen(
+                            viewModel = statsViewModel,
+                            onStartFocus = onStartFocus,
+                            hasActiveMiniTimer = activeTimerBanner != null
                         )
                     },
                     focusSessionContent = { taskId, onBackToCafe ->

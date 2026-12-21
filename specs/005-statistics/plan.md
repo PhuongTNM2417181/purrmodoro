@@ -76,7 +76,7 @@ app/
    - `filterEligible` guards against any non-`FOCUS` / non-`COMPLETED` record passed directly in tests or callers.
    - `calculateStreak` deduplicates `localDate` (`YYYY-MM-DD`, ignoring dates `> today`), anchors on `today` or `yesterday` (mid-day grace), and counts consecutive backward days via `LocalDate.minus(1, DateTimeUnit.DAY)`.
    - `calculateSummary` computes all-time `totalFocusMinutes` (`sumOf { actualDurationSec / 60 }`), `completedSessionsCount`, and `streakDays`.
-   - `buildChartData` emits `7` or `30` zero-filled chronological `DailyFocusBucket`s ending on `today`, computes `yAxisMaxMinutes` (`60` min floor, `30m`/`60m` step rounding), and builds X-axis ticks (`7` weekdays or `6` `"MMM d"` ticks).
+   - `buildChartData` emits `7` or `30` zero-filled chronological `DailyFocusBucket`s ending on `today`, computes `yAxisMaxMinutes` (`60` min floor, `30m`/`60m` step rounding), and builds X-axis ticks (`7` weekdays or `3` `"MMM d"` ticks at 15-day intervals).
    - `buildRecentSessions` joins `taskTitles` (`"Free Focus"` fallback when `taskId == null` or deleted) and caps at `20` newest sessions.
 3. **ViewModel State (`StatsViewModel`)**:
    - Combines `observeCompletedFocusSessions()`, `observeTaskTitles()`, `selectedRange` (`MutableStateFlow(StatsRange.WEEK_7D)`), `selectedPointIndex` (`MutableStateFlow<Int?>(null)` defaulting to `today`), and `todayLocalDate` (refreshed via `StatsEvent.OnRefreshDate` when `StatsScreen` enters `ON_RESUME`).

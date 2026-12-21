@@ -118,6 +118,11 @@ fun FocusSessionScreen(
             PurrSegmentedTabs(
                 tabs = listOf("FOCUS", "BREAK"),
                 selectedIndex = if (uiState.sessionMode == SessionMode.FOCUS) 0 else 1,
+                activeContainerColor = if (uiState.sessionMode == SessionMode.BREAK) {
+                    colors.breakAccent
+                } else {
+                    colors.primary
+                },
                 onSelect = { index ->
                     if (isIdle) {
                         val mode = if (index == 0) SessionMode.FOCUS else SessionMode.BREAK
@@ -125,13 +130,6 @@ fun FocusSessionScreen(
                     }
                 }
             )
-
-            if (uiState.isExpiredPendingClaim) {
-                SessionFinishedBanner(
-                    sessionMode = uiState.sessionMode,
-                    onClaim = { onEvent(FocusSessionEvent.OnClaimExpiredRewards) }
-                )
-            }
 
             if (uiState.sessionMode == SessionMode.FOCUS && uiState.isSoloRecoveryMode) {
                 SoloRecoveryBanner(
@@ -368,55 +366,6 @@ private fun NoticeBanner(
 }
 
 @Composable
-private fun SessionFinishedBanner(
-    sessionMode: SessionMode,
-    onClaim: () -> Unit
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-
-    PurrCard(
-        active = true,
-        emphasized = true,
-        containerColor = colors.surface,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "SESSION FINISHED · 00:00",
-                    style = typography.labelBadge,
-                    color = colors.primary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (sessionMode == SessionMode.FOCUS) {
-                        "Tap Claim Rewards to complete your Focus session."
-                    } else {
-                        "Your break is complete!"
-                    },
-                    style = typography.bodyRegular,
-                    color = colors.textPrimary
-                )
-            }
-            Spacer(modifier = Modifier.size(8.dp))
-            PurrButton(
-                onClick = onClaim,
-                variant = PurrButtonVariant.Primary,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                ledgeHeight = 3.dp
-            ) {
-                Text(text = if (sessionMode == SessionMode.FOCUS) "CLAIM" else "FINISH")
-            }
-        }
-    }
-}
-
-@Composable
 private fun SoloRecoveryBanner(
     canCureImmediately: Boolean,
     hasCatFoodInBag: Boolean,
@@ -641,6 +590,7 @@ private fun CentralTimerCard(
 
         TimerProgressBar(
             progressFraction = uiState.progressFraction,
+            fillColor = if (isBreak) colors.breakAccent else colors.primary,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(10.dp)
@@ -651,7 +601,8 @@ private fun CentralTimerCard(
 @Composable
 private fun TimerProgressBar(
     progressFraction: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillColor: Color = PurrmodoroTheme.colors.primary
 ) {
     val colors = PurrmodoroTheme.colors
     val clamped = progressFraction.coerceIn(0f, 1f)
@@ -668,7 +619,7 @@ private fun TimerProgressBar(
         val fillWidth = (size.width * clamped).coerceAtLeast(0f)
         if (fillWidth > 0f) {
             drawRoundRect(
-                color = colors.primary,
+                color = fillColor,
                 topLeft = Offset.Zero,
                 size = Size(fillWidth, size.height),
                 cornerRadius = radius
@@ -803,7 +754,11 @@ private fun StickyBottomActionBar(
                 PurrButton(
                     onClick = { onEvent(FocusSessionEvent.OnStart) },
                     enabled = uiState.canStartSession,
-                    variant = PurrButtonVariant.Primary,
+                    variant = if (uiState.sessionMode == SessionMode.BREAK) {
+                        PurrButtonVariant.Break
+                    } else {
+                        PurrButtonVariant.Primary
+                    },
                     shape = PurrmodoroTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -820,7 +775,7 @@ private fun StickyBottomActionBar(
             uiState.isExpiredPendingClaim -> {
                 PurrButton(
                     onClick = { onEvent(FocusSessionEvent.OnClaimExpiredRewards) },
-                    variant = PurrButtonVariant.Primary,
+                    variant = PurrButtonVariant.Accent,
                     shape = PurrmodoroTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 ) {

@@ -60,7 +60,7 @@ Pre-computed chart model consumed by `FocusAreaLineChart` and `StatsViewModel`:
 - `buckets: List<DailyFocusBucket>` (size strictly `7` for `WEEK_7D`, `30` for `MONTH_30D`, chronological oldest → today)
 - `yAxisMaxMinutes: Int` (`60` if `max == 0`; `((max + 29) / 30 * 30).coerceAtLeast(60)` if `max <= 120`; `((max + 59) / 60) * 60` if `max > 120`)
 - `yAxisMidMinutes: Int` (`yAxisMaxMinutes / 2`, always an exact integer)
-- `xAxisTicks: List<Pair<Int, String>>` (`7` `(index, "Mon")` pairs for `WEEK_7D`; `6` `(index, "MMM d")` pairs at indices `0, 6, 12, 18, 24, 29` for `MONTH_30D`)
+- `xAxisTicks: List<Pair<Int, String>>` (`7` `(index, "Mon")` pairs for `WEEK_7D`; `3` `(index, "MMM d")` pairs at 15-day intervals — indices `0, 15, 29` — for `MONTH_30D`)
 
 ### `RecentSessionItem`
 Pre-formatted display model for one row in `Recent Sessions` (newest-first, max `20` items):
