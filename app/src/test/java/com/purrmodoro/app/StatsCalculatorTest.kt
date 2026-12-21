@@ -249,7 +249,7 @@ class StatsCalculatorTest {
     }
 
     @Test
-    fun `buildChartData builds 30d zero-filled buckets and 6 MMM d ticks`() {
+    fun `buildChartData builds 30d zero-filled buckets and 15-day MMM d ticks`() {
         val calc = calculatorAt("2026-12-17")
         val sessions = listOf(
             session(1, "2026-11-18", minutes = 25),
@@ -272,10 +272,7 @@ class StatsCalculatorTest {
         assertEquals(
             listOf(
                 0 to "Nov 18",
-                6 to "Nov 24",
-                12 to "Nov 30",
-                18 to "Dec 6",
-                24 to "Dec 12",
+                15 to "Dec 3",
                 29 to "Dec 17"
             ),
             chart.xAxisTicks

@@ -218,7 +218,7 @@ class StatsCalculator(
         const val FREE_FOCUS_LABEL = "Free Focus"
         private const val MODE_FOCUS = "FOCUS"
         private const val OUTCOME_COMPLETED = "COMPLETED"
-        private val MONTH_TICK_INDICES = listOf(0, 6, 12, 18, 24, 29)
+        private val MONTH_TICK_INDICES = listOf(0, 15, 29)
 
         fun formatDurationText(totalMinutes: Int): String {
             val safe = totalMinutes.coerceAtLeast(0)
