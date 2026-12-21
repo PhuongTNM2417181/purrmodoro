@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
@@ -35,7 +36,8 @@ fun PurrSegmentedTabs(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    ledgeHeight: Dp = 3.dp
+    ledgeHeight: Dp = 3.dp,
+    activeContainerColor: Color = PurrmodoroTheme.colors.primary
 ) {
     if (tabs.isEmpty()) return
 
@@ -67,7 +69,7 @@ fun PurrSegmentedTabs(
                     val segmentWidth = size.width / tabCount.toFloat()
                     if (selectedIndex in 0 until tabCount) {
                         drawRect(
-                            color = colors.primary,
+                            color = activeContainerColor,
                             topLeft = Offset(selectedIndex * segmentWidth, 0f),
                             size = Size(segmentWidth, faceHeight)
                         )

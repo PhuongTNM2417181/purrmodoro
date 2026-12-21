@@ -118,6 +118,11 @@ fun FocusSessionScreen(
             PurrSegmentedTabs(
                 tabs = listOf("FOCUS", "BREAK"),
                 selectedIndex = if (uiState.sessionMode == SessionMode.FOCUS) 0 else 1,
+                activeContainerColor = if (uiState.sessionMode == SessionMode.BREAK) {
+                    colors.breakAccent
+                } else {
+                    colors.primary
+                },
                 onSelect = { index ->
                     if (isIdle) {
                         val mode = if (index == 0) SessionMode.FOCUS else SessionMode.BREAK
@@ -747,7 +752,11 @@ private fun StickyBottomActionBar(
                 PurrButton(
                     onClick = { onEvent(FocusSessionEvent.OnStart) },
                     enabled = uiState.canStartSession,
-                    variant = PurrButtonVariant.Primary,
+                    variant = if (uiState.sessionMode == SessionMode.BREAK) {
+                        PurrButtonVariant.Break
+                    } else {
+                        PurrButtonVariant.Primary
+                    },
                     shape = PurrmodoroTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 ) {
