@@ -9,6 +9,7 @@ import com.purrmodoro.app.data.local.PurrmodoroDatabase
 import com.purrmodoro.app.data.local.datastore.UserPrefsDataStore
 import com.purrmodoro.app.data.repository.RoomCafeRepository
 import com.purrmodoro.app.data.repository.RoomEconomyRepository
+import com.purrmodoro.app.data.repository.RoomStatsRepository
 import com.purrmodoro.app.data.repository.RoomTaskRepository
 import com.purrmodoro.app.domain.economy.CoinRewardCalculator
 import com.purrmodoro.app.domain.economy.CompanionEligibilityPolicy
@@ -16,6 +17,7 @@ import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
 import com.purrmodoro.app.domain.economy.GachaEngine
 import com.purrmodoro.app.domain.repository.CafeRepository
 import com.purrmodoro.app.domain.repository.EconomyRepository
+import com.purrmodoro.app.domain.repository.StatsRepository
 import com.purrmodoro.app.domain.repository.TaskRepository
 import com.purrmodoro.app.domain.tasks.KotlinxLocalDateResolver
 import com.purrmodoro.app.domain.tasks.LocalDateResolver
@@ -28,6 +30,7 @@ import com.purrmodoro.app.feature.pomodoro.domain.PomodoroRepository
 import com.purrmodoro.app.feature.pomodoro.domain.TimerSessionManager
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStateMachine
 import com.purrmodoro.app.feature.pomodoro.domain.TimerStateStore
+import com.purrmodoro.app.feature.stats.domain.StatsCalculator
 
 /**
  * Manual dependency injection container for Purrmodoro.
@@ -139,5 +142,17 @@ class AppContainer(context: Context) {
             tagDao = tagDao,
             focusSessionDao = focusSessionDao
         )
+    }
+
+    // Statistics & Streak
+    val statsRepository: StatsRepository by lazy {
+        RoomStatsRepository(
+            focusSessionDao = focusSessionDao,
+            taskDao = taskDao
+        )
+    }
+
+    val statsCalculator: StatsCalculator by lazy {
+        StatsCalculator(clockProvider = clockProvider)
     }
 }
