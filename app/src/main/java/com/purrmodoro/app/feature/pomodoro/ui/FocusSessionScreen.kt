@@ -406,7 +406,7 @@ private fun SessionFinishedBanner(
             Spacer(modifier = Modifier.size(8.dp))
             PurrButton(
                 onClick = onClaim,
-                variant = PurrButtonVariant.Primary,
+                variant = PurrButtonVariant.Accent,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ledgeHeight = 3.dp
             ) {
@@ -820,7 +820,7 @@ private fun StickyBottomActionBar(
             uiState.isExpiredPendingClaim -> {
                 PurrButton(
                     onClick = { onEvent(FocusSessionEvent.OnClaimExpiredRewards) },
-                    variant = PurrButtonVariant.Primary,
+                    variant = PurrButtonVariant.Accent,
                     shape = PurrmodoroTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth()
                 ) {

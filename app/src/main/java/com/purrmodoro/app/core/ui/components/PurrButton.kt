@@ -36,6 +36,7 @@ import com.purrmodoro.app.core.theme.PurrmodoroTheme
 enum class PurrButtonVariant {
     Primary,
     Secondary,
+    Accent,
     Outline,
     Danger
 }
@@ -60,6 +61,7 @@ fun PurrButton(
         when (variant) {
             PurrButtonVariant.Primary -> colors.primary
             PurrButtonVariant.Secondary -> colors.secondary
+            PurrButtonVariant.Accent -> colors.accentCoin
             PurrButtonVariant.Outline -> colors.surface
             PurrButtonVariant.Danger -> colors.errorSick
         }
@@ -71,6 +73,7 @@ fun PurrButton(
         when (variant) {
             PurrButtonVariant.Primary -> colors.onPrimary
             PurrButtonVariant.Secondary -> colors.onPrimary
+            PurrButtonVariant.Accent -> colors.onAccent
             PurrButtonVariant.Outline -> colors.textPrimary
             PurrButtonVariant.Danger -> colors.onPrimary
         }
