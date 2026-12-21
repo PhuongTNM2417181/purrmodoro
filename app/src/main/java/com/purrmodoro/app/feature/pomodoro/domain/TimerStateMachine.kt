@@ -286,6 +286,34 @@ class TimerStateMachine(private val clockProvider: ClockProvider) {
         return toIdleSnapshot(current)
     }
 
+    fun fastForward(
+        current: TimerSnapshot,
+        targetRemainingMs: Long = DEBUG_FAST_FORWARD_REMAINING_MS
+    ): TimerSnapshot {
+        check(current.status != TimerStatus.IDLE) {
+            "Cannot fast-forward timer when status is IDLE."
+        }
+        val now = clockProvider.nowEpochMs()
+        val currentRemaining = current.remainingMs(now)
+        val clampedTarget = targetRemainingMs.coerceIn(1_000L, current.plannedDurationMs)
+        if (currentRemaining <= clampedTarget) {
+            return current
+        }
+        return when (current.status) {
+            TimerStatus.RUNNING -> current.copy(
+                endEpochMs = now + clampedTarget,
+                pausedRemainingMs = 0L
+            )
+
+            TimerStatus.PAUSED -> current.copy(
+                endEpochMs = null,
+                pausedRemainingMs = clampedTarget
+            )
+
+            TimerStatus.IDLE -> current
+        }
+    }
+
     fun remainingMs(current: TimerSnapshot): Long =
         current.remainingMs(clockProvider.nowEpochMs())
 
@@ -312,5 +340,6 @@ class TimerStateMachine(private val clockProvider: ClockProvider) {
 
     companion object {
         val GRACE_PERIOD_MS: Long = EconomyConfig.FOCUS_GRACE_PERIOD_SECONDS * 1_000L
+        const val DEBUG_FAST_FORWARD_REMAINING_MS: Long = 3_000L
     }
 }

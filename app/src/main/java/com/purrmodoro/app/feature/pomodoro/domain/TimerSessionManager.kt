@@ -150,6 +150,32 @@ class TimerSessionManager(
         return next
     }
 
+    suspend fun fastForwardSession(
+        targetRemainingMs: Long = TimerStateMachine.DEBUG_FAST_FORWARD_REMAINING_MS,
+        taskTitle: String? = null
+    ): TimerSnapshot {
+        val current = restoreSnapshot()
+        val next = stateMachine.fastForward(current, targetRemainingMs)
+        if (next == current) return current
+        stateStore.saveTimerState(next.toPersistedState())
+        when (next.status) {
+            TimerStatus.RUNNING -> backgroundTimerDriver.start(
+                endEpochMs = checkNotNull(next.endEpochMs),
+                sessionMode = next.mode.name,
+                taskTitle = taskTitle
+            )
+
+            TimerStatus.PAUSED -> backgroundTimerDriver.pause(
+                remainingMs = next.pausedRemainingMs,
+                sessionMode = next.mode.name,
+                taskTitle = taskTitle
+            )
+
+            TimerStatus.IDLE -> Unit
+        }
+        return next
+    }
+
     suspend fun setDefaultFocusMinutes(minutes: Int) {
         stateStore.setDefaultFocusMinutes(minutes)
     }

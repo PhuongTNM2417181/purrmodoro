@@ -49,8 +49,8 @@
 **Goal**: Prevent accidental abandonment after Grace Period and enable fast QA/demo verification.  
 **Independent Test**: Hold `Give Up` past `15s` (release early cancels, full hold triggers); test `Fast-forward Timer` in `BuildConfig.DEBUG`; complete full Light/Dark + rotation + process-kill QA.
 
-- [ ] **T016** Replace instant `Give Up` button (after `15s` active-elapsed Grace Period) with Hold-to-Give-Up (`~1.2–1.5s` press-and-hold with `ErrorSick` progress bar).
-- [ ] **T017** Add `BuildConfig.DEBUG`-only Fast-forward Timer helper for rapid QA/demo.
+- [X] **T016** Replace instant `Give Up` button (after `15s` active-elapsed Grace Period) with Hold-to-Give-Up (`~1.2–1.5s` press-and-hold with `ErrorSick` progress bar).
+- [X] **T017** Add `BuildConfig.DEBUG`-only Fast-forward Timer helper for rapid QA/demo.
 - [ ] **T018** Complete end-to-end manual QA in Light Mode & Dark Mode (`Espresso Night Mode`), screen rotation, process kill (`"Session Finished"` / `"Claim Rewards"` reopen flow), and Solo Recovery Focus Mode.
 
 ---
