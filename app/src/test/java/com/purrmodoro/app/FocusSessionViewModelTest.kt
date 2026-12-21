@@ -278,7 +278,8 @@ class FocusSessionViewModelTest {
             )
         ),
         gachaEngine: GachaEngine = GachaEngine(Random(0)),
-        debugGachaOverrideHolder: DebugGachaOverrideHolder = DebugGachaOverrideHolder()
+        debugGachaOverrideHolder: DebugGachaOverrideHolder = DebugGachaOverrideHolder(),
+        isDebugMode: Boolean = false
     ): FocusSessionViewModel {
         val stateMachine = TimerStateMachine(clock)
         val manager = TimerSessionManager(stateMachine, store, FakeBackgroundDriver())
@@ -293,7 +294,8 @@ class FocusSessionViewModelTest {
             gachaEngine = gachaEngine,
             debugGachaOverrideHolder = debugGachaOverrideHolder,
             clockProvider = clock,
-            localDateProvider = { "2026-12-18" }
+            localDateProvider = { "2026-12-18" },
+            isDebugMode = isDebugMode
         )
     }
 
@@ -760,5 +762,88 @@ class FocusSessionViewModelTest {
         assertEquals(100, economyRepo.walletFlow.value)
         assertEquals(1, pomodoroRepo.recordedSessions.size)
         assertNull(vm.uiState.value.completionModal)
+    }
+
+    @Test
+    fun debugFastForwardJumpsTo3sAndCompletesWhenEnabled() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 1_000_000L)
+        val economyRepo = FakeEconomyRepo(initialWallet = 50)
+        val pomodoroRepo = FakePomodoroRepo()
+        val overrideHolder = DebugGachaOverrideHolder().apply {
+            setOverride(ForcedGachaOverride(rollCat = false))
+        }
+        val vm = createViewModel(
+            clock = clock,
+            economyRepo = economyRepo,
+            pomodoroRepo = pomodoroRepo,
+            debugGachaOverrideHolder = overrideHolder,
+            isDebugMode = true
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnEnterScreen(null))
+        runCurrent()
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+        assertTrue(vm.uiState.value.isInGracePeriod)
+
+        vm.onEvent(FocusSessionEvent.OnDebugFastForward)
+        runCurrent()
+        assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+        assertEquals(3_000L, vm.uiState.value.remainingMs)
+        assertEquals("00:03", vm.uiState.value.formattedRemaining)
+        assertFalse(vm.uiState.value.isInGracePeriod)
+
+        clock.now += 3_000L
+        advanceTimeBy(500L)
+        runCurrent()
+
+        assertEquals(TimerStatus.IDLE, vm.uiState.value.timerStatus)
+        assertEquals(75, economyRepo.walletFlow.value)
+        assertNotNull(vm.uiState.value.completionModal)
+    }
+
+    @Test
+    fun debugFastForwardIsNoOpInReleaseMode() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 1_000_000L)
+        val vm = createViewModel(clock = clock, isDebugMode = false)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+        val remainingBefore = vm.uiState.value.remainingMs
+
+        vm.onEvent(FocusSessionEvent.OnDebugFastForward)
+        runCurrent()
+        assertEquals(remainingBefore, vm.uiState.value.remainingMs)
+        assertTrue(vm.uiState.value.isInGracePeriod)
+    }
+
+    @Test
+    fun debugFastForwardIsNoOpWhenAlreadyExpiredPendingClaim() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 2_000_000L)
+        val store = FakeTimerStateStore(
+            TimerPersistedState(
+                timerStatus = TimerStatus.RUNNING.name,
+                sessionMode = SessionMode.FOCUS.name,
+                endEpochMs = 1_900_000L,
+                plannedDurationSec = 25 * 60,
+                startedEpochMs = 400_000L,
+                selectedCompanionCatId = 1L
+            )
+        )
+        val vm = createViewModel(clock = clock, store = store, isDebugMode = true)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isExpiredPendingClaim)
+        vm.onEvent(FocusSessionEvent.OnDebugFastForward)
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isExpiredPendingClaim)
+        assertEquals(0L, vm.uiState.value.remainingMs)
+        assertEquals("00:00", vm.uiState.value.formattedRemaining)
     }
 }

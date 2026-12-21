@@ -88,4 +88,5 @@ sealed interface FocusSessionEvent {
     data object OnDismissCompletionModal : FocusSessionEvent
     data class OnScreenVisibilityChanged(val isVisible: Boolean) : FocusSessionEvent
     data object OnConsumeNotice : FocusSessionEvent
+    data object OnDebugFastForward : FocusSessionEvent
 }

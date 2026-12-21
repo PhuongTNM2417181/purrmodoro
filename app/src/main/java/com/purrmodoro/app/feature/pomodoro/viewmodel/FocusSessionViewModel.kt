@@ -95,7 +95,8 @@ class FocusSessionViewModel(
     private val gachaEngine: GachaEngine,
     private val debugGachaOverrideHolder: DebugGachaOverrideHolder,
     private val clockProvider: ClockProvider,
-    private val localDateProvider: (Long) -> String
+    private val localDateProvider: (Long) -> String,
+    private val isDebugMode: Boolean = false
 ) : ViewModel() {
 
     private val draftState = MutableStateFlow(FocusSessionDraftState())
@@ -231,6 +232,7 @@ class FocusSessionViewModel(
             FocusSessionEvent.OnConsumeNotice -> {
                 draftState.update { it.copy(activeSessionNotice = null) }
             }
+            FocusSessionEvent.OnDebugFastForward -> handleDebugFastForward()
         }
     }
 
@@ -566,6 +568,23 @@ class FocusSessionViewModel(
     private fun handleClaimExpiredRewards() {
         viewModelScope.launch {
             completeActiveSession()
+        }
+    }
+
+    private fun handleDebugFastForward() {
+        if (!isDebugMode) return
+        viewModelScope.launch {
+            actionMutex.withLock {
+                val current = timerSessionManager.restoreSnapshot()
+                if (current.status == TimerStatus.IDLE || timerStateMachine.isExpiredPendingClaim(current)) {
+                    return@withLock
+                }
+                val taskTitle = current.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
+                timerSessionManager.fastForwardSession(
+                    targetRemainingMs = TimerStateMachine.DEBUG_FAST_FORWARD_REMAINING_MS,
+                    taskTitle = taskTitle
+                )
+            }
         }
     }
 

@@ -160,7 +160,8 @@ class MainActivity : ComponentActivity() {
                                             .atZone(ZoneId.systemDefault())
                                             .toLocalDate()
                                             .toString()
-                                    }
+                                    },
+                                    isDebugMode = BuildConfig.DEBUG
                                 ) as T
                             }
                             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

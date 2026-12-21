@@ -607,4 +607,79 @@ class TimerStateMachineTest {
         assertEquals("IDLE", store.current().timerStatus)
         assertEquals(FakeBackgroundTimerDriver.Call.Stop, driver.calls.last())
     }
+
+    @Test
+    fun fastForwardUpdatesRunningAndPausedAndRejectsIdle() = runTest {
+        val clock = FakeClockProvider(now = 1_000_000L)
+        val machine = TimerStateMachine(clock)
+        val store = FakeTimerStateStore()
+        val driver = FakeBackgroundTimerDriver()
+        val manager = TimerSessionManager(machine, store, driver)
+
+        // IDLE throws IllegalStateException
+        assertThrows(IllegalStateException::class.java) {
+            machine.fastForward(TimerSnapshot())
+        }
+
+        // RUNNING -> jumps to 3_000ms remaining and exits Grace Period
+        val running = manager.startSession(
+            mode = SessionMode.FOCUS,
+            durationMinutes = 25,
+            linkedTaskId = 7L,
+            selectedCompanionCatId = 1L,
+            taskTitle = "Fast Forward Test"
+        )
+        assertTrue(machine.isInGracePeriod(running))
+
+        val ffRunning = manager.fastForwardSession(taskTitle = "Fast Forward Test")
+        assertEquals(TimerStatus.RUNNING, ffRunning.status)
+        assertEquals(clock.now + TimerStateMachine.DEBUG_FAST_FORWARD_REMAINING_MS, ffRunning.endEpochMs)
+        assertEquals(3_000L, machine.remainingMs(ffRunning))
+        assertFalse(machine.isInGracePeriod(ffRunning))
+        assertEquals(ffRunning.endEpochMs, store.current().endEpochMs)
+        assertEquals(
+            FakeBackgroundTimerDriver.Call.Start(
+                endEpochMs = checkNotNull(ffRunning.endEpochMs),
+                sessionMode = "FOCUS",
+                taskTitle = "Fast Forward Test"
+            ),
+            driver.calls.last()
+        )
+
+        // Does not add time if remaining <= targetRemainingMs
+        clock.now += 1_500L
+        val callsBeforeNoOp = driver.calls.size
+        val noOp = manager.fastForwardSession(taskTitle = "Fast Forward Test")
+        assertEquals(ffRunning, noOp)
+        assertEquals(1_500L, machine.remainingMs(noOp))
+        assertEquals(callsBeforeNoOp, driver.calls.size)
+
+        // PAUSED -> sets pausedRemainingMs to 3_000ms and notifies driver.pause
+        manager.cancelOrGiveUpSession()
+        clock.now = 2_000_000L
+        manager.startSession(
+            mode = SessionMode.FOCUS,
+            durationMinutes = 25,
+            selectedCompanionCatId = 1L,
+            taskTitle = "Paused FF"
+        )
+        clock.now += 2_000L
+        val paused = manager.pauseSession(taskTitle = "Paused FF")
+        assertTrue(machine.isInGracePeriod(paused))
+
+        val ffPaused = manager.fastForwardSession(taskTitle = "Paused FF")
+        assertEquals(TimerStatus.PAUSED, ffPaused.status)
+        assertNull(ffPaused.endEpochMs)
+        assertEquals(3_000L, ffPaused.pausedRemainingMs)
+        assertFalse(machine.isInGracePeriod(ffPaused))
+        assertEquals(3_000L, store.current().pausedRemainingMs)
+        assertEquals(
+            FakeBackgroundTimerDriver.Call.Pause(
+                remainingMs = 3_000L,
+                sessionMode = "FOCUS",
+                taskTitle = "Paused FF"
+            ),
+            driver.calls.last()
+        )
+    }
 }
