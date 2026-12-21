@@ -590,6 +590,7 @@ private fun CentralTimerCard(
 
         TimerProgressBar(
             progressFraction = uiState.progressFraction,
+            fillColor = if (isBreak) colors.breakAccent else colors.primary,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(10.dp)
@@ -600,7 +601,8 @@ private fun CentralTimerCard(
 @Composable
 private fun TimerProgressBar(
     progressFraction: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fillColor: Color = PurrmodoroTheme.colors.primary
 ) {
     val colors = PurrmodoroTheme.colors
     val clamped = progressFraction.coerceIn(0f, 1f)
@@ -617,7 +619,7 @@ private fun TimerProgressBar(
         val fillWidth = (size.width * clamped).coerceAtLeast(0f)
         if (fillWidth > 0f) {
             drawRoundRect(
-                color = colors.primary,
+                color = fillColor,
                 topLeft = Offset.Zero,
                 size = Size(fillWidth, size.height),
                 cornerRadius = radius
