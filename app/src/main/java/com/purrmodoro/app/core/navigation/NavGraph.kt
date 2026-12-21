@@ -146,15 +146,17 @@ fun PurrmodoroNavShell(
     cafeContent: @Composable (onStartFocus: () -> Unit, onNavigateToStats: () -> Unit) -> Unit = { onStartFocus, _ ->
         PlaceholderScreen(
             title = "Cat Cafe",
-            subtitle = "3-slot Cafe, Catdex & Shop (Issue #10–#11)",
+            subtitle = "3-slot Cafe, Catdex & Shop",
             actionLabel = activeTimerBanner?.pillLabel() ?: "FOCUS NOW",
             onAction = onStartFocus
         )
     },
-    statsContent: @Composable () -> Unit = {
+    statsContent: @Composable (onStartFocus: () -> Unit) -> Unit = { onStartFocus ->
         PlaceholderScreen(
             title = "Stats",
-            subtitle = "Streak & Focus charts (Issue #21–#22)"
+            subtitle = "Streak & Focus charts",
+            actionLabel = "START FOCUS",
+            onAction = onStartFocus
         )
     },
     focusSessionContent: @Composable (taskId: Long?, onBackToCafe: () -> Unit) -> Unit = { taskId, _ ->
@@ -267,7 +269,7 @@ fun PurrmodoroNavShell(
                         coinBalance = coinBalance,
                         onCoinClick = onCoinClick
                     ) {
-                        statsContent()
+                        statsContent { navigateToFocusSession(null) }
                     }
                 }
 

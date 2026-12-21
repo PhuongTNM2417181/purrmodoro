@@ -156,27 +156,11 @@ class StatsCalculator(
             }
     }
 
-    fun formatDuration(totalMinutes: Int): String {
-        val safe = totalMinutes.coerceAtLeast(0)
-        if (safe == 0) return "0m"
-        val hours = safe / 60
-        val minutes = safe % 60
-        return when {
-            hours == 0 -> "${minutes}m"
-            minutes == 0 -> "${hours}h"
-            else -> "${hours}h ${minutes}m"
-        }
-    }
+    fun formatDuration(totalMinutes: Int): String = formatDurationText(totalMinutes)
 
-    fun formatStreak(days: Int): String {
-        val safe = days.coerceAtLeast(0)
-        return if (safe == 1) "1 day" else "$safe days"
-    }
+    fun formatStreak(days: Int): String = formatStreakText(days)
 
-    fun formatCompletedCount(count: Int): String {
-        val safe = count.coerceAtLeast(0)
-        return if (safe == 1) "1 session" else "$safe sessions"
-    }
+    fun formatCompletedCount(count: Int): String = formatCompletedCountText(count)
 
     fun formatTooltip(bucket: DailyFocusBucket, range: StatsRange): String {
         val dateLabel = when (range) {
@@ -235,5 +219,27 @@ class StatsCalculator(
         private const val MODE_FOCUS = "FOCUS"
         private const val OUTCOME_COMPLETED = "COMPLETED"
         private val MONTH_TICK_INDICES = listOf(0, 6, 12, 18, 24, 29)
+
+        fun formatDurationText(totalMinutes: Int): String {
+            val safe = totalMinutes.coerceAtLeast(0)
+            if (safe == 0) return "0m"
+            val hours = safe / 60
+            val minutes = safe % 60
+            return when {
+                hours == 0 -> "${minutes}m"
+                minutes == 0 -> "${hours}h"
+                else -> "${hours}h ${minutes}m"
+            }
+        }
+
+        fun formatStreakText(days: Int): String {
+            val safe = days.coerceAtLeast(0)
+            return if (safe == 1) "1 day" else "$safe days"
+        }
+
+        fun formatCompletedCountText(count: Int): String {
+            val safe = count.coerceAtLeast(0)
+            return if (safe == 1) "1 session" else "$safe sessions"
+        }
     }
 }
