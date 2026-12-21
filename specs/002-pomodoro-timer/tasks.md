@@ -51,7 +51,7 @@
 
 - [X] **T016** Replace instant `Give Up` button (after `15s` active-elapsed Grace Period) with Hold-to-Give-Up (`~1.2–1.5s` press-and-hold with `ErrorSick` progress bar).
 - [X] **T017** Add `BuildConfig.DEBUG`-only Fast-forward Timer helper for rapid QA/demo.
-- [ ] **T018** Complete end-to-end manual QA in Light Mode & Dark Mode (`Espresso Night Mode`), screen rotation, process kill (`"Session Finished"` / `"Claim Rewards"` reopen flow), and Solo Recovery Focus Mode.
+- [X] **T018** Complete end-to-end manual QA in Light Mode & Dark Mode (`Espresso Night Mode`), screen rotation, process kill (`"Session Finished"` / `"Claim Rewards"` reopen flow), and Solo Recovery Focus Mode.
 
 ---
 
