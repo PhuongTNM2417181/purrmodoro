@@ -109,6 +109,7 @@ fun FocusSessionScreen(
     onEvent: (FocusSessionEvent) -> Unit,
     onOpenCafeForCure: (openBag: Boolean) -> Unit,
     onBackToCafe: () -> Unit = {},
+    onBeforeStartTimer: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     LifecycleStartEffect(Unit) {
@@ -134,11 +135,13 @@ fun FocusSessionScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ActiveTaskBannerSection(
-                linkedTask = uiState.linkedTask,
-                canClear = isIdle,
-                onClear = { onEvent(FocusSessionEvent.OnClearLinkedTask) }
-            )
+            if (uiState.sessionMode == SessionMode.FOCUS) {
+                ActiveTaskBannerSection(
+                    linkedTask = uiState.linkedTask,
+                    canClear = isIdle,
+                    onClear = { onEvent(FocusSessionEvent.OnClearLinkedTask) }
+                )
+            }
 
             if (uiState.activeSessionNotice != null) {
                 NoticeBanner(
@@ -212,7 +215,8 @@ fun FocusSessionScreen(
 
         StickyBottomActionBar(
             uiState = uiState,
-            onEvent = onEvent
+            onEvent = onEvent,
+            onBeforeStartTimer = onBeforeStartTimer
         )
     }
 
@@ -243,6 +247,7 @@ fun FocusSessionScreen(
             companionName = uiState.selectedCompanion?.name,
             isSoloRecoveryMode = uiState.isSoloRecoveryMode,
             willBecomeSick = uiState.giveUpWarningWillBecomeSick,
+            hasConsumedBait = !uiState.isSoloRecoveryMode && uiState.baitChips.any { it.isSelected && it.tier != BaitTier.NONE },
             onDismiss = { onEvent(FocusSessionEvent.OnDismissGiveUpDialog) },
             onConfirm = { onEvent(FocusSessionEvent.OnConfirmGiveUp) }
         )
@@ -381,6 +386,7 @@ private fun NoticeBanner(
         ledgeHeight = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .clickable(role = Role.Button, onClick = onDismiss)
     ) {
         Row(
@@ -778,7 +784,8 @@ private fun BaitSelectorSection(
 @Composable
 private fun StickyBottomActionBar(
     uiState: FocusSessionUiState,
-    onEvent: (FocusSessionEvent) -> Unit
+    onEvent: (FocusSessionEvent) -> Unit,
+    onBeforeStartTimer: () -> Unit
 ) {
     val colors = PurrmodoroTheme.colors
 
@@ -786,13 +793,15 @@ private fun StickyBottomActionBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.background)
-            .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         when {
             uiState.timerStatus == TimerStatus.IDLE -> {
                 PurrButton(
-                    onClick = { onEvent(FocusSessionEvent.OnStart) },
+                    onClick = {
+                        onBeforeStartTimer()
+                        onEvent(FocusSessionEvent.OnStart)
+                    },
                     enabled = uiState.canStartSession,
                     variant = if (uiState.sessionMode == SessionMode.BREAK) {
                         PurrButtonVariant.Break
@@ -1138,6 +1147,7 @@ private fun GiveUpWarningDialog(
     companionName: String?,
     isSoloRecoveryMode: Boolean,
     willBecomeSick: Boolean,
+    hasConsumedBait: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -1177,12 +1187,14 @@ private fun GiveUpWarningDialog(
                         color = colors.errorSick
                     )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Any bait used at start will NOT be refunded.",
-                    style = typography.bodyRegular,
-                    color = colors.textSecondary
-                )
+                if (hasConsumedBait) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Any bait used at start will NOT be refunded.",
+                        style = typography.bodyRegular,
+                        color = colors.textSecondary
+                    )
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier

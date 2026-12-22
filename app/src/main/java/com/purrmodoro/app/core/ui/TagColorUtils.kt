@@ -1,6 +1,7 @@
 package com.purrmodoro.app.core.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import java.util.concurrent.ConcurrentHashMap
 
@@ -26,7 +27,15 @@ object TagColorUtils {
         return parsed
     }
 
-    fun contrastingTagTextColor(backgroundColor: Color): Color {
-        return if (backgroundColor.luminance() > 0.36f) DARK_INK else LIGHT_CREAM
+    fun contrastingTagTextColor(
+        backgroundColor: Color,
+        surfaceColor: Color = LIGHT_CREAM
+    ): Color {
+        val composited = if (backgroundColor.alpha < 1f) {
+            backgroundColor.compositeOver(surfaceColor)
+        } else {
+            backgroundColor
+        }
+        return if (composited.luminance() > 0.36f) DARK_INK else LIGHT_CREAM
     }
 }

@@ -102,6 +102,8 @@ class FocusSessionViewModel(
     private val draftState = MutableStateFlow(FocusSessionDraftState())
     private val isFocusScreenVisible = MutableStateFlow(false)
     private val actionMutex = Mutex()
+    private var lastConsumedNavTaskId: Long? = null
+    private var hasHandledNavTaskEntry: Boolean = false
 
     init {
         viewModelScope.launch {
@@ -250,7 +252,9 @@ class FocusSessionViewModel(
                         )
                     }
                 }
-            } else {
+            } else if (!hasHandledNavTaskEntry || requestedTaskId != lastConsumedNavTaskId) {
+                hasHandledNavTaskEntry = true
+                lastConsumedNavTaskId = requestedTaskId
                 draftState.update { current ->
                     current.copy(
                         draftMode = if (requestedTaskId != null) SessionMode.FOCUS else current.draftMode,
@@ -461,7 +465,9 @@ class FocusSessionViewModel(
         viewModelScope.launch {
             actionMutex.withLock {
                 val current = timerSessionManager.restoreSnapshot()
-                if (current.status != TimerStatus.RUNNING) return@withLock
+                if (current.status != TimerStatus.RUNNING || timerStateMachine.isExpiredPendingClaim(current)) {
+                    return@withLock
+                }
                 val taskTitle = current.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
                 timerSessionManager.pauseSession(taskTitle = taskTitle)
             }
@@ -484,6 +490,7 @@ class FocusSessionViewModel(
             actionMutex.withLock {
                 val current = timerSessionManager.restoreSnapshot()
                 if (current.status == TimerStatus.IDLE) return@withLock
+                if (timerStateMachine.isExpiredPendingClaim(current)) return@withLock
 
                 if (current.mode == SessionMode.BREAK) {
                     val outcome = timerSessionManager.cancelOrGiveUpSession()
@@ -491,14 +498,13 @@ class FocusSessionViewModel(
                     return@withLock
                 }
 
-                if (!timerStateMachine.isInGracePeriod(current)) {
+                val cancelled = timerSessionManager.cancelIfInGracePeriod()
+                if (cancelled == null) {
                     draftState.update { it.copy(isGiveUpDialogOpen = true) }
                     return@withLock
                 }
-
-                val outcome = timerSessionManager.cancelOrGiveUpSession()
-                if (outcome is AbortOutcome.CancelWithRefund && outcome.refundedBaitItemId != null) {
-                    economyRepository.refundBait(outcome.refundedBaitItemId)
+                if (cancelled.refundedBaitItemId != null) {
+                    economyRepository.refundBait(cancelled.refundedBaitItemId)
                 }
             }
         }
@@ -506,7 +512,10 @@ class FocusSessionViewModel(
 
     private fun handleRequestGiveUp() {
         val currentState = uiState.value
-        if (currentState.timerStatus == TimerStatus.IDLE || currentState.sessionMode != SessionMode.FOCUS) {
+        if (currentState.timerStatus == TimerStatus.IDLE ||
+            currentState.sessionMode != SessionMode.FOCUS ||
+            currentState.isExpiredPendingClaim
+        ) {
             return
         }
         draftState.update { it.copy(isGiveUpDialogOpen = true) }
@@ -517,7 +526,9 @@ class FocusSessionViewModel(
             actionMutex.withLock {
                 draftState.update { it.copy(isGiveUpDialogOpen = false) }
                 val current = timerSessionManager.restoreSnapshot()
-                if (current.status == TimerStatus.IDLE) return@withLock
+                if (current.status == TimerStatus.IDLE || timerStateMachine.isExpiredPendingClaim(current)) {
+                    return@withLock
+                }
 
                 val outcome = timerSessionManager.cancelOrGiveUpSession()
                 when (outcome) {
@@ -609,7 +620,7 @@ class FocusSessionViewModel(
             }
 
             if (current.mode == SessionMode.BREAK) {
-                pomodoroRepository.recordSession(
+                val settled = pomodoroRepository.settleCompletedBreakSession(
                     FocusSessionRecord(
                         taskId = null,
                         itemId = null,
@@ -628,7 +639,7 @@ class FocusSessionViewModel(
                 draftState.update {
                     it.copy(
                         isGiveUpDialogOpen = false,
-                        activeSessionNotice = BREAK_FINISHED_NOTICE
+                        activeSessionNotice = if (settled) BREAK_FINISHED_NOTICE else it.activeSessionNotice
                     )
                 }
                 return@withLock
@@ -655,7 +666,7 @@ class FocusSessionViewModel(
             val streakDays = StreakCalculator.calculateLocalDateStreak(completedDates + localDate, localDate)
 
             val ownedCatIds = cafeRepository.getOwnedCats().map { it.catId }.toSet()
-            val debugOverride = if (isSoloRecoveryMode) {
+            val debugOverride = if (!isDebugMode || isSoloRecoveryMode) {
                 null
             } else {
                 debugGachaOverrideHolder.consumeOverride()
@@ -668,9 +679,15 @@ class FocusSessionViewModel(
                 debugOverride = debugOverride
             )
 
-            // Record the completed session before crediting rewards so mid-claim crashes are idempotent.
-            pomodoroRepository.recordSession(
-                FocusSessionRecord(
+            val catIdToUnlock = if (!isSoloRecoveryMode && gachaResult.outcome == GachaOutcomeType.NEW) {
+                gachaResult.rolledSpecies?.catId
+            } else {
+                null
+            }
+
+            // Atomically record FocusSession, unlock rolled cat, credit Fish Coins, and add task focus minutes.
+            val settlement = pomodoroRepository.settleCompletedFocusSession(
+                record = FocusSessionRecord(
                     taskId = current.linkedTaskId,
                     itemId = current.consumedBaitItemId,
                     catId = gachaResult.rolledSpecies?.catId,
@@ -682,8 +699,19 @@ class FocusSessionViewModel(
                     endTimeEpochMs = endTime,
                     localDate = localDate,
                     fishCoinsEarned = coinsEarned
-                )
+                ),
+                unlockCatId = catIdToUnlock,
+                unlockedTimeEpochMs = endTime,
+                coinsToCredit = coinsEarned,
+                linkedTaskId = current.linkedTaskId,
+                focusedMinutesToAdd = plannedMinutes
             )
+
+            if (settlement.alreadySettled) {
+                timerSessionManager.completeSession()
+                draftState.update { it.copy(isGiveUpDialogOpen = false) }
+                return@withLock
+            }
 
             val gachaOutcome = if (isSoloRecoveryMode) {
                 GachaOutcome.DisabledSoloRecovery
@@ -693,8 +721,7 @@ class FocusSessionViewModel(
                         val species = checkNotNull(gachaResult.rolledSpecies)
                         val spriteKey = CatCatalog.animationFor(species.catId, CatPose.IDLE_SIT)?.spriteKey
                             ?: SpriteKey.CAT_GINGER_IDLE_SIT
-                        val inserted = cafeRepository.unlockCatIfAbsent(species.catId, endTime)
-                        if (inserted) {
+                        if (settlement.unlockedNewCat) {
                             GachaOutcome.NewCat(
                                 catId = species.catId,
                                 name = species.name,
@@ -728,10 +755,6 @@ class FocusSessionViewModel(
             }
 
             val linkedTaskTitle = current.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
-            economyRepository.creditFocusCoins(coinsEarned)
-            if (current.linkedTaskId != null) {
-                pomodoroRepository.addTaskFocusedMinutes(current.linkedTaskId, plannedMinutes)
-            }
             timerSessionManager.completeSession()
 
             draftState.update {
@@ -895,7 +918,7 @@ class FocusSessionViewModel(
             effectiveBaitTier == BaitTier.NONE ->
                 "Base cat drop: ${(EconomyConfig.GACHA_DROP_NONE * 100).toInt()}% (+streak bonus)"
             effectiveBaitTier == BaitTier.NORMAL_BAIT ->
-                "Base cat drop: ${(EconomyConfig.GACHA_DROP_NORMAL_BAIT * 100).toInt()}% · Rare boost"
+                "Base cat drop: ${(EconomyConfig.GACHA_DROP_NORMAL_BAIT * 100).toInt()}% · Epic boost"
             else ->
                 "Base cat drop: ${(EconomyConfig.GACHA_DROP_PREMIUM_BAIT * 100).toInt()}% · Epic & Legendary boost"
         }

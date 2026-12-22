@@ -179,6 +179,24 @@ class TimerStateMachineTest {
     }
 
     @Test
+    fun pauseRejectsExpiredRunningSessionPendingClaim() {
+        val clock = FakeClockProvider(now = 1_000L)
+        val machine = TimerStateMachine(clock)
+        val running = machine.start(
+            current = TimerSnapshot(),
+            mode = SessionMode.FOCUS,
+            durationMinutes = 25,
+            selectedCompanionCatId = 1L
+        )
+        clock.now = running.endEpochMs!!
+
+        assertTrue(machine.isExpiredPendingClaim(running))
+        assertThrows(IllegalStateException::class.java) {
+            machine.pause(running)
+        }
+    }
+
+    @Test
     fun pauseAndResumePreserveRemainingTimeAcrossLongPause() {
         val clock = FakeClockProvider(now = 100_000L)
         val machine = TimerStateMachine(clock)

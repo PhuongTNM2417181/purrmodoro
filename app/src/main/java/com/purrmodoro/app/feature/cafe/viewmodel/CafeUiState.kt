@@ -22,7 +22,8 @@ data class PetReactionState(
 data class CafeActiveTimerPill(
     val isRunning: Boolean,
     val isBreak: Boolean,
-    val formattedRemaining: String
+    val formattedRemaining: String,
+    val isExpiredPendingClaim: Boolean = false
 )
 
 /**

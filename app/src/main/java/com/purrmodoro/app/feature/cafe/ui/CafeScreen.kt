@@ -452,7 +452,8 @@ private fun OccupiedCafeSlotNode(
                 isSick = isSick,
                 showSickOverlay = isSick,
                 overlayKey = spriteOverlayKey,
-                contentDescription = cat.species.name
+                contentDescription = cat.species.name,
+                animationRestartKey = petReaction?.triggeredAtToken
             )
         }
 
@@ -658,11 +659,14 @@ private fun CafeBottomFocusCta(
         "FOCUS NOW" to PurrButtonVariant.Primary
     } else {
         val text = when {
+            activeTimerPill.isExpiredPendingClaim && activeTimerPill.isBreak -> "BREAK DONE · 00:00"
+            activeTimerPill.isExpiredPendingClaim -> "CLAIM · 00:00"
             !activeTimerPill.isRunning -> "PAUSED · ${activeTimerPill.formattedRemaining}"
             activeTimerPill.isBreak -> "BREAK · ${activeTimerPill.formattedRemaining}"
             else -> "FOCUSING · ${activeTimerPill.formattedRemaining}"
         }
         val buttonVariant = when {
+            activeTimerPill.isExpiredPendingClaim -> PurrButtonVariant.Accent
             !activeTimerPill.isRunning -> PurrButtonVariant.Outline
             activeTimerPill.isBreak -> PurrButtonVariant.Secondary
             else -> PurrButtonVariant.Primary

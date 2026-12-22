@@ -49,9 +49,13 @@ class StreakCalculatorTest {
     }
 
     @Test
-    fun `TimerFormatter formats millis to MM SS and clamps negative values`() {
+    fun `TimerFormatter formats millis to MM SS using ceiling seconds and clamps negative values`() {
         assertEquals("00:00", TimerFormatter.formatMillis(-5_000L))
-        assertEquals("00:00", TimerFormatter.formatMillis(999L))
+        assertEquals("00:00", TimerFormatter.formatMillis(0L))
+        assertEquals("00:01", TimerFormatter.formatMillis(1L))
+        assertEquals("00:01", TimerFormatter.formatMillis(999L))
+        assertEquals("00:01", TimerFormatter.formatMillis(1_000L))
+        assertEquals("00:02", TimerFormatter.formatMillis(1_001L))
         assertEquals("00:05", TimerFormatter.formatMillis(5_000L))
         assertEquals("25:00", TimerFormatter.formatMillis(25 * 60_000L))
         assertEquals("120:09", TimerFormatter.formatMillis((120 * 60 + 9) * 1_000L))

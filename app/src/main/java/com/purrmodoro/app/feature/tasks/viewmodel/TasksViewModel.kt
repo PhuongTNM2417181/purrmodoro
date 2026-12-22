@@ -58,6 +58,7 @@ class TasksViewModel(
     private val nowEpochMsFlow = MutableStateFlow(clockProvider.nowEpochMs())
     private val _effects = MutableSharedFlow<TasksUiEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<TasksUiEffect> = _effects.asSharedFlow()
+    private val togglingTaskIds = mutableSetOf<Long>()
 
     private val dailyBonusCountFlow: Flow<Int> = nowEpochMsFlow
         .map { localDateResolver.toLocalDateString(it) }
@@ -190,6 +191,7 @@ class TasksViewModel(
             is TasksUiEvent.RequestDeleteTask -> {
                 val activeLink = uiState.value.activeTimerLink
                 if (activeLink.isTimerActive && activeLink.linkedTaskId == event.task.taskId) {
+                    _taskEditorState.value = null
                     localOverrides.update {
                         it.copy(snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer)
                     }
@@ -262,26 +264,33 @@ class TasksViewModel(
             return
         }
 
+        if (!togglingTaskIds.add(taskId)) {
+            return
+        }
         viewModelScope.launch {
-            val result = taskRepository.toggleTaskCompletion(taskId)
-            nowEpochMsFlow.value = clockProvider.nowEpochMs()
+            try {
+                val result = taskRepository.toggleTaskCompletion(taskId)
+                nowEpochMsFlow.value = clockProvider.nowEpochMs()
 
-            result.onSuccess { completion ->
-                val message = when {
-                    completion.coinsAwarded > 0 -> TasksSnackbarMessage.BonusAwarded
-                    completion.ineligibilityReason != null ->
-                        TasksSnackbarMessage.CompletedWithoutBonus(completion.ineligibilityReason)
-                    else -> null
-                }
-                if (message != null) {
-                    localOverrides.update { it.copy(snackbarMessage = message) }
-                }
-            }.onFailure { throwable ->
-                if (throwable is TaskBlockedByActiveTimerException) {
-                    localOverrides.update {
-                        it.copy(snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer)
+                result.onSuccess { completion ->
+                    val message = when {
+                        completion.coinsAwarded > 0 -> TasksSnackbarMessage.BonusAwarded
+                        completion.ineligibilityReason != null ->
+                            TasksSnackbarMessage.CompletedWithoutBonus(completion.ineligibilityReason)
+                        else -> null
+                    }
+                    if (message != null) {
+                        localOverrides.update { it.copy(snackbarMessage = message) }
+                    }
+                }.onFailure { throwable ->
+                    if (throwable is TaskBlockedByActiveTimerException) {
+                        localOverrides.update {
+                            it.copy(snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer)
+                        }
                     }
                 }
+            } finally {
+                togglingTaskIds.remove(taskId)
             }
         }
     }
@@ -296,9 +305,8 @@ class TasksViewModel(
                 _effects.tryEmit(TasksUiEffect.NavigateToActiveFocus)
             }
             else -> {
-                localOverrides.update {
-                    it.copy(snackbarMessage = TasksSnackbarMessage.AnotherTimerRunning)
-                }
+                // Per 002-pomodoro-timer spec: navigate to FocusSession preserving active session and showing notice.
+                _effects.tryEmit(TasksUiEffect.NavigateToFocusTask(taskId))
             }
         }
     }
@@ -358,6 +366,7 @@ class TasksViewModel(
             nowEpochMsFlow.value = clockProvider.nowEpochMs()
             when (result) {
                 is TaskMutationResult.BlockedByActiveTimer -> {
+                    _taskEditorState.value = null
                     localOverrides.update {
                         it.copy(
                             pendingDeleteTask = null,

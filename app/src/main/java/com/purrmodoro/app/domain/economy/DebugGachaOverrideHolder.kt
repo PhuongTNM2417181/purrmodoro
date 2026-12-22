@@ -1,6 +1,9 @@
 package com.purrmodoro.app.domain.economy
 
-import kotlin.concurrent.Volatile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 
 /**
  * Debug-only forced outcome for the next eligible Gacha roll.
@@ -20,18 +23,14 @@ data class ForcedGachaOverride(
  */
 class DebugGachaOverrideHolder {
 
-    @Volatile
-    private var nextOverride: ForcedGachaOverride? = null
+    private val overrideState = MutableStateFlow<ForcedGachaOverride?>(null)
+    val overrideFlow: StateFlow<ForcedGachaOverride?> = overrideState.asStateFlow()
 
     fun setOverride(override: ForcedGachaOverride?) {
-        nextOverride = override
+        overrideState.value = override
     }
 
-    fun consumeOverride(): ForcedGachaOverride? {
-        val current = nextOverride
-        nextOverride = null
-        return current
-    }
+    fun consumeOverride(): ForcedGachaOverride? = overrideState.getAndUpdate { null }
 
-    fun peekOverride(): ForcedGachaOverride? = nextOverride
+    fun peekOverride(): ForcedGachaOverride? = overrideState.value
 }

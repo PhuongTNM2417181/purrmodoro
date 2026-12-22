@@ -26,6 +26,11 @@ data class FocusSessionRecord(
     val fishCoinsEarned: Int
 )
 
+data class CompletedFocusSettlementResult(
+    val alreadySettled: Boolean,
+    val unlockedNewCat: Boolean
+)
+
 /**
  * Pure-Kotlin repository contract for FocusSession task lookup and session recording.
  */
@@ -36,4 +41,15 @@ interface PomodoroRepository {
     suspend fun hasCompletedSessionForStartTime(mode: SessionMode, startTimeEpochMs: Long): Boolean
     suspend fun addTaskFocusedMinutes(taskId: Long, minutes: Int)
     suspend fun getCompletedFocusDates(): List<String>
+
+    suspend fun settleCompletedFocusSession(
+        record: FocusSessionRecord,
+        unlockCatId: Int?,
+        unlockedTimeEpochMs: Long,
+        coinsToCredit: Int,
+        linkedTaskId: Long?,
+        focusedMinutesToAdd: Int
+    ): CompletedFocusSettlementResult
+
+    suspend fun settleCompletedBreakSession(record: FocusSessionRecord): Boolean
 }

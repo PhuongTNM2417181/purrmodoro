@@ -98,6 +98,7 @@ internal fun UnifiedCafeDrawerContent(
         storeInventory = uiState.storeInventory,
         pendingTargetSlotNumber = uiState.pendingTargetSlotNumber,
         feedbackMessage = uiState.feedbackMessage,
+        forcedGachaLabel = uiState.forcedGachaLabel,
         onEvent = onEvent,
         onDismiss = onDismiss,
         modifier = modifier
@@ -113,6 +114,7 @@ private fun UnifiedCafeDrawerBody(
     storeInventory: List<StoreItemWithInventory>,
     pendingTargetSlotNumber: Int?,
     feedbackMessage: String?,
+    forcedGachaLabel: String = "Auto",
     onEvent: (CafeUiEvent) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -212,6 +214,11 @@ private fun UnifiedCafeDrawerBody(
                         storeInventory = storeInventory,
                         onBuyItem = { storeItemId ->
                             onEvent(CafeUiEvent.OnBuyStoreItem(storeItemId))
+                        },
+                        forcedGachaLabel = forcedGachaLabel,
+                        onDebugGrantCoins = { onEvent(CafeUiEvent.OnDebugGrantCoins) },
+                        onDebugSetForcedGacha = { override, label ->
+                            onEvent(CafeUiEvent.OnDebugSetForcedGacha(override, label))
                         }
                     )
 

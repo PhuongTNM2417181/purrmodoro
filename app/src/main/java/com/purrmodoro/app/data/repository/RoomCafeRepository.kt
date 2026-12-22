@@ -13,7 +13,6 @@ import com.purrmodoro.app.domain.model.StoreItemType
 import com.purrmodoro.app.domain.repository.CafeMutationResult
 import com.purrmodoro.app.domain.repository.CafeRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.random.Random
@@ -29,15 +28,12 @@ class RoomCafeRepository(
     private val inventoryItemDao = database.inventoryItemDao()
 
     override fun observeCafeSlots(): Flow<List<CafeSlot>> {
-        return combine(
-            cafeSlotDao.observeAll(),
-            ownedCatDao.observeAll()
-        ) { slotEntities, catEntities ->
-            val catsById = catEntities.mapNotNull { it.toDomainOrNull() }.associateBy { it.ownedCatId }
-            slotEntities.mapNotNull { slotEntity ->
+        return cafeSlotDao.observeAllWithCats().map { rows ->
+            rows.mapNotNull { row ->
+                val slotEntity = row.slot
                 val anchor = EconomyConfig.CAFE_SLOT_ANCHORS[slotEntity.slotNumber]
                     ?: return@mapNotNull null
-                val ownedCat = slotEntity.ownedCatId?.let { catsById[it] }
+                val ownedCat = row.ownedCat?.toDomainOrNull()
                 val status = runCatching { CafeSlotStatus.valueOf(slotEntity.status) }.getOrNull()
                     ?: return@mapNotNull null
                 CafeSlot(
@@ -82,7 +78,9 @@ class RoomCafeRepository(
             val catToPlace = ownedCatDao.getById(ownedCatId)
                 ?: return@withTransaction CafeMutationResult.Rejected("Cat not found.")
             if (catToPlace.healthStatus == CatHealthStatus.SICK.name) {
-                return@withTransaction CafeMutationResult.Rejected("Cure before placing in Cafe.")
+                val isSlotted = cafeSlotDao.getByOwnedCatId(ownedCatId) != null
+                val message = if (isSlotted) "Cure before swapping" else "Cure before placing in Cafe."
+                return@withTransaction CafeMutationResult.Rejected(message)
             }
 
             val slots = cafeSlotDao.getAll()

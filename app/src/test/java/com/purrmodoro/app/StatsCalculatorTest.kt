@@ -5,6 +5,7 @@ import com.purrmodoro.app.domain.model.FocusSessionRecord
 import com.purrmodoro.app.feature.stats.domain.DailyFocusBucket
 import com.purrmodoro.app.feature.stats.domain.StatsCalculator
 import com.purrmodoro.app.feature.stats.domain.StatsRange
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -412,5 +413,22 @@ class StatsCalculatorTest {
         assertEquals("Dec 13: 100m (3 sessions)", calc.formatTooltip(sunday, StatsRange.MONTH_30D))
         assertEquals("Dec 17: 25m (1 session)", calc.formatTooltip(singleSession, StatsRange.MONTH_30D))
         assertEquals("Dec 14: 0m (0 sessions)", calc.formatTooltip(zeroSession, StatsRange.MONTH_30D))
+    }
+
+    @Test
+    fun `StatsCalculator resolves dynamic timeZoneProvider changes at runtime`() {
+        var currentZone: TimeZone = TimeZone.UTC
+        // 2026-12-17T20:00:00Z -> Dec 17 in UTC, Dec 18 in Asia/Ho_Chi_Minh (UTC+7)
+        val clock = object : ClockProvider {
+            override fun nowEpochMs(): Long = Instant.parse("2026-12-17T20:00:00Z").toEpochMilliseconds()
+        }
+        val calc = StatsCalculator(
+            clockProvider = clock,
+            timeZoneProvider = { currentZone }
+        )
+
+        assertEquals(LocalDate.parse("2026-12-17"), calc.todayLocalDate())
+        currentZone = TimeZone.of("Asia/Ho_Chi_Minh")
+        assertEquals(LocalDate.parse("2026-12-18"), calc.todayLocalDate())
     }
 }

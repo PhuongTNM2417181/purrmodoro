@@ -156,10 +156,10 @@ fun TaskCard(
                 itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 task.tag?.let { tag ->
-                    val (bg, fg) = remember(tag.customColorHex, colors.surfaceSubtle) {
+                    val (bg, fg) = remember(tag.customColorHex, colors.surfaceSubtle, colors.surface) {
                         val parsedBg = TagColorUtils.parseTagHexColor(tag.customColorHex)
                             ?: colors.surfaceSubtle
-                        parsedBg to TagColorUtils.contrastingTagTextColor(parsedBg)
+                        parsedBg to TagColorUtils.contrastingTagTextColor(parsedBg, colors.surface)
                     }
                     TaskMetaBadge(
                         text = tag.name,
@@ -226,38 +226,30 @@ fun TaskCard(
                 }
             }
 
-            // Line 4 (conditional): Slim progress bar shown ONLY when > 0m focused (hidden at 0m!)
-            if (!isCompleted && task.totalFocusedMinutes > 0) {
-                if (model.isOverdue) {
-                    Text(
-                        text = "${task.totalFocusedMinutes}m focused · No bonus",
-                        style = typography.bodySmall,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else {
-                    val targetMin = EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES
-                    val progressText = when {
-                        task.completionBonusClaimed -> "${task.totalFocusedMinutes}m · Claimed"
-                        task.totalFocusedMinutes < targetMin ->
-                            "${task.totalFocusedMinutes}/${targetMin}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c"
-                        model.isFocusReady ->
-                            "${task.totalFocusedMinutes}/${targetMin}m · +${EconomyConfig.TASK_COMPLETION_BONUS_COINS}c ready"
-                        else -> "${task.totalFocusedMinutes}m · Daily cap"
-                    }
-                    val progressFillColor = when {
-                        task.completionBonusClaimed -> colors.textSecondary.copy(alpha = 0.55f)
-                        task.totalFocusedMinutes < targetMin -> colors.primary
-                        model.isFocusReady -> colors.secondary
-                        else -> colors.textSecondary.copy(alpha = 0.55f)
-                    }
-                    val progressTextColor = if (model.isFocusReady && !task.completionBonusClaimed) {
-                        colors.secondary
-                    } else {
-                        colors.textSecondary
-                    }
-
+            // Line 4: Focus progress / bonus readiness (always shown for ACTIVE tasks per FR-013, FR-021)
+            if (!isCompleted) {
+                val targetMin = EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES
+                val bonusCoins = EconomyConfig.TASK_COMPLETION_BONUS_COINS
+                val dailyCap = EconomyConfig.TASK_DAILY_BONUS_CAP
+                val readinessText = when {
+                    task.completionBonusClaimed -> "Bonus already claimed"
+                    model.isOverdue -> "Overdue · +${bonusCoins}c bonus unavailable"
+                    task.totalFocusedMinutes < targetMin ->
+                        "${task.totalFocusedMinutes}/${targetMin}m to unlock +${bonusCoins}c"
+                    !model.isFocusReady ->
+                        "Focused ≥${targetMin}m · Daily bonus cap ($dailyCap/$dailyCap) reached"
+                    else ->
+                        "Focused ≥${targetMin}m · +${bonusCoins}c ready"
+                }
+                val progressTextColor = when {
+                    task.completionBonusClaimed -> colors.textSecondary
+                    model.isOverdue -> colors.errorSick
+                    model.isFocusReady -> colors.secondary
+                    else -> colors.textSecondary
+                }
+                val showProgressBar = !task.completionBonusClaimed && !model.isOverdue
+                if (showProgressBar) {
+                    val progressFillColor = if (model.isFocusReady) colors.secondary else colors.primary
                     Row(
                         modifier = Modifier.padding(top = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -274,13 +266,21 @@ fun TaskCard(
                                 .height(6.dp)
                         )
                         Text(
-                            text = progressText,
+                            text = readinessText,
                             style = typography.bodySmallBold,
                             color = progressTextColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                } else {
+                    Text(
+                        text = readinessText,
+                        style = typography.bodySmall,
+                        color = progressTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else if (isCompleted && (task.completionBonusClaimed || task.totalFocusedMinutes > 0)) {
                 Text(
@@ -510,7 +510,7 @@ internal fun TaskMetaBadge(
     ) {
         Text(
             text = text,
-            style = PurrmodoroTheme.typography.labelBadge,
+            style = PurrmodoroTheme.typography.bodySmallBold,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

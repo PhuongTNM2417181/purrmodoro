@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -36,7 +37,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -206,6 +209,7 @@ fun PurrmodoroNavShell(
         bottomBar = {
             HandheldRetroDock(
                 selectedTab = selectedTab,
+                allowReselectSelectedTab = isOnFocusSession,
                 onSelectTab = { target ->
                     if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
                         navigateToCafe()
@@ -239,6 +243,7 @@ fun PurrmodoroNavShell(
                         end = innerPadding.calculateEndPadding(layoutDirection),
                         bottom = innerPadding.calculateBottomPadding()
                     )
+                    .consumeWindowInsets(innerPadding)
             ) {
                 composable(PurrmodoroRoute.Tasks.route) {
                     tasksContent(
@@ -295,6 +300,10 @@ fun PurrmodoroNavShell(
                 }
             }
 
+            var lastActiveBanner by remember { mutableStateOf<ActiveTimerBannerState?>(null) }
+            if (activeTimerBanner != null) {
+                lastActiveBanner = activeTimerBanner
+            }
             AnimatedVisibility(
                 visible = activeTimerBanner != null && isOnStats,
                 enter = fadeIn(animationSpec = tween(durationMillis = 150)),
@@ -307,9 +316,9 @@ fun PurrmodoroNavShell(
                         bottom = innerPadding.calculateBottomPadding() + 8.dp
                     )
             ) {
-                if (activeTimerBanner != null) {
+                lastActiveBanner?.let { banner ->
                     MiniTimerBar(
-                        banner = activeTimerBanner,
+                        banner = banner,
                         onClick = { navigateToFocusSession(null) }
                     )
                 }
@@ -540,7 +549,8 @@ internal fun MiniTimerBar(
 internal fun HandheldRetroDock(
     selectedTab: PurrmodoroRoute,
     onSelectTab: (PurrmodoroRoute) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    allowReselectSelectedTab: Boolean = false
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
@@ -608,7 +618,7 @@ internal fun HandheldRetroDock(
                             indication = null,
                             role = Role.Tab
                         ) {
-                            if (!isSelected) onSelectTab(route)
+                            if (!isSelected || allowReselectSelectedTab) onSelectTab(route)
                         }
                         .then(
                             if (isSelected) {

@@ -142,6 +142,20 @@ class TimerSessionManager(
         return outcome
     }
 
+    /**
+     * Atomically cancels a FOCUS session only if it is still within the opening Grace Period.
+     * Returns null (leaving persisted session state untouched) if the Grace Period has elapsed.
+     */
+    suspend fun cancelIfInGracePeriod(): AbortOutcome.CancelWithRefund? {
+        val current = restoreSnapshot()
+        if (current.status == TimerStatus.IDLE) return null
+        val outcome = stateMachine.cancelOrGiveUp(current)
+        if (outcome !is AbortOutcome.CancelWithRefund) return null
+        stateStore.clearTimerState()
+        backgroundTimerDriver.stop()
+        return outcome
+    }
+
     suspend fun completeSession(): TimerSnapshot {
         val current = restoreSnapshot()
         val next = stateMachine.complete(current)

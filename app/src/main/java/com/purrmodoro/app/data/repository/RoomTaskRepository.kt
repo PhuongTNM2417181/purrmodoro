@@ -23,10 +23,14 @@ import com.purrmodoro.app.domain.repository.TaskRepository
 import com.purrmodoro.app.domain.tasks.LocalDateResolver
 import com.purrmodoro.app.domain.tasks.TaskRewardPolicy
 import com.purrmodoro.app.domain.tasks.TaskValidator
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class RoomTaskRepository(
     private val database: PurrmodoroDatabase,
@@ -40,6 +44,7 @@ class RoomTaskRepository(
     private val taskDao = database.taskDao()
     private val tagDao = database.tagDao()
     private val walletDao = database.walletDao()
+    private val taskQuotaMutex = Mutex()
 
     override fun observeTasksWithTags(): Flow<List<TaskItem>> {
         return combine(taskDao.observeAll(), tagDao.observeAll()) { tasks, tags ->
@@ -159,98 +164,128 @@ class RoomTaskRepository(
     }
 
     override suspend fun deleteTask(taskId: Long): TaskMutationResult {
-        if (isLockedByActiveTimer(taskId)) {
-            return TaskMutationResult.BlockedByActiveTimer(taskId)
-        }
-        return database.withTransaction {
-            val existing = taskDao.getById(taskId)
-                ?: return@withTransaction TaskMutationResult.NotFound
-            taskDao.deleteById(existing.taskId)
-            TaskMutationResult.Success(taskId)
+        return taskQuotaMutex.withLock {
+            if (isLockedByActiveTimer(taskId)) {
+                return@withLock TaskMutationResult.BlockedByActiveTimer(taskId)
+            }
+            val now = clockProvider.nowEpochMs()
+            val today = localDateResolver.toLocalDateString(now)
+            val quotaPrefs = userPrefsDataStore.taskBonusQuota.first()
+            var preDeleteSyncCount: Int? = null
+            val result = database.withTransaction {
+                val existing = taskDao.getById(taskId)
+                    ?: return@withTransaction TaskMutationResult.NotFound
+                if (existing.completionBonusClaimedStatus && existing.bonusClaimedDate == today) {
+                    preDeleteSyncCount = effectiveDailyBonusCount(
+                        localDate = today,
+                        dbCount = taskDao.getDailyBonusCount(today),
+                        quotaPrefs = quotaPrefs
+                    )
+                }
+                TaskMutationResult.Success(existing.taskId)
+            }
+            preDeleteSyncCount?.let { count ->
+                withContext(NonCancellable) {
+                    userPrefsDataStore.recordTaskBonusClaimed(today, count)
+                }
+            }
+            if (result !is TaskMutationResult.Success) {
+                return@withLock result
+            }
+            database.withTransaction {
+                val existing = taskDao.getById(taskId)
+                    ?: return@withTransaction TaskMutationResult.NotFound
+                taskDao.deleteById(existing.taskId)
+                TaskMutationResult.Success(taskId)
+            }
         }
     }
 
     override suspend fun toggleTaskCompletion(taskId: Long): Result<TaskCompletionResult> {
-        if (isLockedByActiveTimer(taskId)) {
-            return Result.failure(TaskBlockedByActiveTimerException(taskId))
-        }
-
-        val now = clockProvider.nowEpochMs()
-        val today = localDateResolver.toLocalDateString(now)
-        val quotaPrefs = userPrefsDataStore.taskBonusQuota.first()
-
-        var bonusQuotaUpdate: Pair<String, Int>? = null
-        val txResult = database.withTransaction {
-            val existing = taskDao.getById(taskId)
-                ?: return@withTransaction Result.failure(TaskNotFoundException(taskId))
-            val tag = existing.tagId?.let { tagDao.getById(it)?.toDomain() }
-            val currentTask = existing.toDomain(tag)
-            val dbCount = taskDao.getDailyBonusCount(today)
-            val effectiveCount = effectiveDailyBonusCount(today, dbCount, quotaPrefs)
-
-            if (currentTask.status == TaskStatus.COMPLETED) {
-                val reopened = existing.copy(
-                    status = TaskStatus.ACTIVE.name,
-                    completedTime = null
-                )
-                taskDao.update(reopened)
-                return@withTransaction Result.success(
-                    TaskCompletionResult(
-                        task = reopened.toDomain(tag),
-                        coinsAwarded = 0,
-                        ineligibilityReason = null,
-                        updatedDailyBonusCount = effectiveCount
-                    )
-                )
+        return taskQuotaMutex.withLock {
+            if (isLockedByActiveTimer(taskId)) {
+                return@withLock Result.failure(TaskBlockedByActiveTimerException(taskId))
             }
 
-            val completedAt = maxOf(now, existing.createdTime)
-            val evaluation = taskRewardPolicy.evaluateCompletionBonus(
-                task = currentTask,
-                completedAtEpochMs = completedAt,
-                dailyBonusClaimedCount = effectiveCount
-            )
+            val now = clockProvider.nowEpochMs()
+            val quotaPrefs = userPrefsDataStore.taskBonusQuota.first()
 
-            if (evaluation.isEligibleForBonus) {
-                val completed = existing.copy(
-                    status = TaskStatus.COMPLETED.name,
-                    completedTime = completedAt,
-                    completionBonusClaimedStatus = true,
-                    bonusClaimedDate = today
-                )
-                taskDao.update(completed)
-                walletDao.addCoins(evaluation.coinsToAward)
-                val newDailyCount = (effectiveCount + 1).coerceAtMost(EconomyConfig.TASK_DAILY_BONUS_CAP)
-                bonusQuotaUpdate = today to newDailyCount
-                Result.success(
-                    TaskCompletionResult(
-                        task = completed.toDomain(tag),
-                        coinsAwarded = evaluation.coinsToAward,
-                        ineligibilityReason = null,
-                        updatedDailyBonusCount = newDailyCount
+            var bonusQuotaUpdate: Pair<String, Int>? = null
+            val txResult = database.withTransaction {
+                val existing = taskDao.getById(taskId)
+                    ?: return@withTransaction Result.failure(TaskNotFoundException(taskId))
+                val tag = existing.tagId?.let { tagDao.getById(it)?.toDomain() }
+                val currentTask = existing.toDomain(tag)
+                val completedAt = maxOf(now, existing.createdTime)
+                val today = localDateResolver.toLocalDateString(completedAt)
+                val dbCount = taskDao.getDailyBonusCount(today)
+                val effectiveCount = effectiveDailyBonusCount(today, dbCount, quotaPrefs)
+
+                if (currentTask.status == TaskStatus.COMPLETED) {
+                    val reopened = existing.copy(
+                        status = TaskStatus.ACTIVE.name,
+                        completedTime = null
                     )
-                )
-            } else {
-                val completed = existing.copy(
-                    status = TaskStatus.COMPLETED.name,
-                    completedTime = completedAt
-                )
-                taskDao.update(completed)
-                Result.success(
-                    TaskCompletionResult(
-                        task = completed.toDomain(tag),
-                        coinsAwarded = 0,
-                        ineligibilityReason = evaluation.reason,
-                        updatedDailyBonusCount = effectiveCount
+                    taskDao.update(reopened)
+                    return@withTransaction Result.success(
+                        TaskCompletionResult(
+                            task = reopened.toDomain(tag),
+                            coinsAwarded = 0,
+                            ineligibilityReason = null,
+                            updatedDailyBonusCount = effectiveCount
+                        )
                     )
+                }
+
+                val evaluation = taskRewardPolicy.evaluateCompletionBonus(
+                    task = currentTask,
+                    completedAtEpochMs = completedAt,
+                    dailyBonusClaimedCount = effectiveCount
                 )
+
+                if (evaluation.isEligibleForBonus) {
+                    val completed = existing.copy(
+                        status = TaskStatus.COMPLETED.name,
+                        completedTime = completedAt,
+                        completionBonusClaimedStatus = true,
+                        bonusClaimedDate = today
+                    )
+                    taskDao.update(completed)
+                    walletDao.addCoins(evaluation.coinsToAward)
+                    val newDailyCount = (effectiveCount + 1).coerceAtMost(EconomyConfig.TASK_DAILY_BONUS_CAP)
+                    bonusQuotaUpdate = today to newDailyCount
+                    Result.success(
+                        TaskCompletionResult(
+                            task = completed.toDomain(tag),
+                            coinsAwarded = evaluation.coinsToAward,
+                            ineligibilityReason = null,
+                            updatedDailyBonusCount = newDailyCount
+                        )
+                    )
+                } else {
+                    val completed = existing.copy(
+                        status = TaskStatus.COMPLETED.name,
+                        completedTime = completedAt
+                    )
+                    taskDao.update(completed)
+                    Result.success(
+                        TaskCompletionResult(
+                            task = completed.toDomain(tag),
+                            coinsAwarded = 0,
+                            ineligibilityReason = evaluation.reason,
+                            updatedDailyBonusCount = effectiveCount
+                        )
+                    )
+                }
             }
-        }
 
-        bonusQuotaUpdate?.let { (localDate, newCount) ->
-            userPrefsDataStore.recordTaskBonusClaimed(localDate, newCount)
+            bonusQuotaUpdate?.let { (localDate, newCount) ->
+                withContext(NonCancellable) {
+                    userPrefsDataStore.recordTaskBonusClaimed(localDate, newCount)
+                }
+            }
+            txResult
         }
-        return txResult
     }
 
     override suspend fun recordCompletedFocusMinutes(taskId: Long, addedMinutes: Int) {
@@ -262,7 +297,7 @@ class RoomTaskRepository(
 
     override suspend fun createTag(name: String, customColorHex: String): TagMutationResult {
         return database.withTransaction {
-            val existingTags = tagDao.observeAll().first().map { it.toDomain() }
+            val existingTags = tagDao.getAll().map { it.toDomain() }
             val (validName, validHex) = taskValidator.validateTagInput(
                 rawName = name,
                 rawColorHex = customColorHex,
@@ -291,7 +326,7 @@ class RoomTaskRepository(
         return database.withTransaction {
             val existing = tagDao.getById(tagId)
                 ?: return@withTransaction TagMutationResult.NotFound
-            val existingTags = tagDao.observeAll().first().map { it.toDomain() }
+            val existingTags = tagDao.getAll().map { it.toDomain() }
             val (validName, validHex) = taskValidator.validateTagInput(
                 rawName = name,
                 rawColorHex = customColorHex,

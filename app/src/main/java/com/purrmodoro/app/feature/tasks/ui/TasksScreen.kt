@@ -56,12 +56,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.purrmodoro.app.core.navigation.ActiveTimerBannerState
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
+import com.purrmodoro.app.core.ui.components.CatSprite
 import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.FreeFocusTimerBanner
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
 import com.purrmodoro.app.core.ui.components.retroLedgeSurface
+import com.purrmodoro.app.domain.model.CatCatalog
+import com.purrmodoro.app.domain.model.CatPose
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.Tag
 import com.purrmodoro.app.domain.model.TaskBonusIneligibilityReason
@@ -101,8 +104,9 @@ fun TasksScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var showBonusInfoDialog by remember { mutableStateOf(false) }
 
-    // Active-screen 30s clock ticker for live OVERDUE & midnight rollover (zero work off-screen)
+    // Active-screen immediate + 30s clock ticker for live OVERDUE & midnight rollover (zero work off-screen)
     LaunchedEffect(Unit) {
+        onEvent(TasksUiEvent.RefreshClock)
         while (true) {
             delay(30_000L)
             onEvent(TasksUiEvent.RefreshClock)
@@ -136,15 +140,18 @@ fun TasksScreen(
             TasksSnackbarMessage.AnotherTimerRunning ->
                 "A Focus session is already running." to "OPEN FOCUS"
         }
-        val result = snackbarHostState.showSnackbar(
-            message = text,
-            actionLabel = actionLabel,
-            duration = SnackbarDuration.Short
-        )
-        if (result == SnackbarResult.ActionPerformed && actionLabel != null) {
-            onOpenActiveFocus()
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = text,
+                actionLabel = actionLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && actionLabel != null) {
+                onOpenActiveFocus()
+            }
+        } finally {
+            onEvent(TasksUiEvent.DismissSnackbar)
         }
-        onEvent(TasksUiEvent.DismissSnackbar)
     }
 
     Box(
@@ -249,6 +256,9 @@ fun TasksScreen(
                                 onEvent(TasksUiEvent.SelectStatusFilter(TaskFilter.ALL))
                                 onEvent(TasksUiEvent.SelectTagFilter(null))
                             },
+                            onAddTask = {
+                                onEvent(TasksUiEvent.OpenCreateTaskModal)
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 48.dp, bottom = 24.dp)
@@ -317,15 +327,20 @@ fun TasksScreen(
                     modifier = Modifier.weight(1f)
                 )
                 snackbarData.visuals.actionLabel?.let { label ->
-                    Text(
-                        text = label,
-                        style = typography.labelBadge,
-                        color = colors.primary,
+                    Box(
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(PurrmodoroTheme.shapes.small)
                             .clickable(role = Role.Button) { snackbarData.performAction() }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = typography.labelBadge,
+                            color = colors.primary
+                        )
+                    }
                 }
             }
         }
@@ -599,7 +614,7 @@ private fun TagFilterChip(
         }
         Text(
             text = label,
-            style = PurrmodoroTheme.typography.labelBadge,
+            style = PurrmodoroTheme.typography.bodySmallBold,
             color = fgColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -663,10 +678,12 @@ private fun TasksNewTaskFab(
 private fun TasksEmptyState(
     hasAnyTasks: Boolean,
     onResetFilters: () -> Unit,
+    onAddTask: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
+    val idleSpec = CatCatalog.animationFor(catId = 1, pose = CatPose.IDLE_SIT)
 
     Box(
         modifier = modifier,
@@ -677,6 +694,14 @@ private fun TasksEmptyState(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(horizontal = 24.dp)
         ) {
+            if (!hasAnyTasks && idleSpec != null) {
+                CatSprite(
+                    spec = idleSpec,
+                    size = 72.dp,
+                    isSick = false,
+                    showSickOverlay = false
+                )
+            }
             Text(
                 text = if (hasAnyTasks) "NO MATCHING TASKS" else "YOUR TASK LIST IS CLEAR",
                 style = typography.headlineScreen,
@@ -693,13 +718,20 @@ private fun TasksEmptyState(
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
+            Spacer(modifier = Modifier.height(4.dp))
             if (hasAnyTasks) {
-                Spacer(modifier = Modifier.height(4.dp))
                 PurrButton(
                     onClick = onResetFilters,
                     variant = PurrButtonVariant.Outline
                 ) {
                     Text("RESET FILTERS")
+                }
+            } else {
+                PurrButton(
+                    onClick = onAddTask,
+                    variant = PurrButtonVariant.Primary
+                ) {
+                    Text("ADD TASK")
                 }
             }
         }

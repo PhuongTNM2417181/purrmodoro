@@ -93,7 +93,7 @@ fun FreeFocusTimerBanner(
 
         Text(
             text = label,
-            style = typography.buttonLabel,
+            style = typography.bodySmallBold,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

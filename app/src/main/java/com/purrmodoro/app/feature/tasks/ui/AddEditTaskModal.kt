@@ -543,7 +543,7 @@ private fun TagSelectablePill(
         }
         Text(
             text = label,
-            style = PurrmodoroTheme.typography.labelBadge,
+            style = PurrmodoroTheme.typography.bodySmallBold,
             color = fgColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

@@ -63,7 +63,8 @@ class CafeViewModel(
     private val todayLocalDateProvider: () -> String,
     timerSnapshotFlow: Flow<CafeTimerSnapshot> = flowOf(CafeTimerSnapshot()),
     private val random: Random = Random.Default,
-    private val randomizeOnFirstEnter: Boolean = false
+    private val randomizeOnFirstEnter: Boolean = false,
+    private val isDebugMode: Boolean = false
 ) : ViewModel() {
 
     private val transientState = MutableStateFlow(CafeTransientState())
@@ -85,13 +86,18 @@ class CafeViewModel(
             snapshot.timerStatus == TIMER_STATUS_RUNNING && snapshot.endEpochMs != null -> flow {
                 while (true) {
                     val remainingMs = (snapshot.endEpochMs - clockProvider.nowEpochMs()).coerceAtLeast(0L)
+                    val isExpired = remainingMs == 0L
                     emit(
                         CafeActiveTimerPill(
                             isRunning = true,
                             isBreak = snapshot.sessionMode == SESSION_MODE_BREAK,
-                            formattedRemaining = TimerFormatter.formatMillis(remainingMs)
+                            formattedRemaining = TimerFormatter.formatMillis(remainingMs),
+                            isExpiredPendingClaim = isExpired
                         )
                     )
+                    if (isExpired) {
+                        break
+                    }
                     delay(TIMER_TICK_MS)
                 }
             }
@@ -100,7 +106,8 @@ class CafeViewModel(
                 CafeActiveTimerPill(
                     isRunning = false,
                     isBreak = snapshot.sessionMode == SESSION_MODE_BREAK,
-                    formattedRemaining = TimerFormatter.formatMillis(snapshot.pausedRemainingMs.coerceAtLeast(0L))
+                    formattedRemaining = TimerFormatter.formatMillis(snapshot.pausedRemainingMs.coerceAtLeast(0L)),
+                    isExpiredPendingClaim = false
                 )
             )
 
@@ -127,10 +134,16 @@ class CafeViewModel(
     val uiState: StateFlow<CafeUiState> = combine(
         coreDataFlow,
         transientState,
-        activeTimerPillFlow
-    ) { core, transient, activeTimerPill ->
+        activeTimerPillFlow,
+        debugGachaOverrideHolder.overrideFlow
+    ) { core, transient, activeTimerPill, forcedOverride ->
         val sickCatCount = core.ownedCats.count { it.healthStatus == CatHealthStatus.SICK }
         val healthyCatCount = core.ownedCats.count { it.healthStatus == CatHealthStatus.HEALTHY }
+        val forcedLabel = when {
+            !isDebugMode || forcedOverride == null -> "Auto"
+            !forcedOverride.rollCat -> "No Cat"
+            else -> forcedOverride.forcedCatId?.let { CatCatalog.getById(it)?.name } ?: "Auto"
+        }
         CafeUiState(
             walletBalance = core.walletBalance,
             streakDays = core.streakDays,
@@ -146,7 +159,7 @@ class CafeViewModel(
             promptCureForCatId = transient.promptCureForCatId,
             activePetReactions = transient.activePetReactions,
             feedbackMessage = transient.feedbackMessage,
-            forcedGachaLabel = transient.forcedGachaLabel,
+            forcedGachaLabel = forcedLabel,
             activeTimerPill = activeTimerPill
         )
     }.stateIn(
@@ -222,10 +235,14 @@ class CafeViewModel(
                 it.copy(feedbackMessage = null)
             }
 
-            CafeUiEvent.OnDebugGrantCoins -> handleDebugGrantCoins()
+            CafeUiEvent.OnDebugGrantCoins -> {
+                if (isDebugMode) handleDebugGrantCoins()
+            }
             is CafeUiEvent.OnDebugSetForcedGacha -> {
-                debugGachaOverrideHolder.setOverride(event.override)
-                transientState.update { it.copy(forcedGachaLabel = event.label) }
+                if (isDebugMode) {
+                    debugGachaOverrideHolder.setOverride(event.override)
+                    transientState.update { it.copy(forcedGachaLabel = event.label) }
+                }
             }
         }
     }
@@ -246,9 +263,6 @@ class CafeViewModel(
         val cat = slot.ownedCat ?: return
 
         val isSick = slot.status == CafeSlotStatus.SICK || cat.healthStatus == CatHealthStatus.SICK
-        if (!isSick && slot.status == CafeSlotStatus.SLEEP) {
-            return
-        }
         val reactionPose = if (isSick) {
             CatPose.HISS
         } else {

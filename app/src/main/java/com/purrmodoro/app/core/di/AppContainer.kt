@@ -55,15 +55,15 @@ class AppContainer(context: Context) {
         UserPrefsDataStore(appContext)
     }
 
-    val tagDao by lazy { database.tagDao() }
-    val taskDao by lazy { database.taskDao() }
-    val catCatalogDao by lazy { database.catCatalogDao() }
-    val ownedCatDao by lazy { database.ownedCatDao() }
-    val cafeSlotDao by lazy { database.cafeSlotDao() }
-    val walletDao by lazy { database.walletDao() }
-    val storeItemDao by lazy { database.storeItemDao() }
-    val inventoryItemDao by lazy { database.inventoryItemDao() }
-    val focusSessionDao by lazy { database.focusSessionDao() }
+    private val tagDao by lazy { database.tagDao() }
+    private val taskDao by lazy { database.taskDao() }
+    private val catCatalogDao by lazy { database.catCatalogDao() }
+    private val ownedCatDao by lazy { database.ownedCatDao() }
+    private val cafeSlotDao by lazy { database.cafeSlotDao() }
+    private val walletDao by lazy { database.walletDao() }
+    private val storeItemDao by lazy { database.storeItemDao() }
+    private val inventoryItemDao by lazy { database.inventoryItemDao() }
+    private val focusSessionDao by lazy { database.focusSessionDao() }
 
     // Domain Economy & Gacha Engines
     val coinRewardCalculator: CoinRewardCalculator by lazy {
@@ -137,11 +137,7 @@ class AppContainer(context: Context) {
     }
 
     val pomodoroRepository: PomodoroRepository by lazy {
-        RoomPomodoroRepository(
-            taskDao = taskDao,
-            tagDao = tagDao,
-            focusSessionDao = focusSessionDao
-        )
+        RoomPomodoroRepository(database = database)
     }
 
     // Statistics & Streak
