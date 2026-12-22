@@ -263,6 +263,9 @@ class CafeViewModel(
         val cat = slot.ownedCat ?: return
 
         val isSick = slot.status == CafeSlotStatus.SICK || cat.healthStatus == CatHealthStatus.SICK
+        if (!isSick && slot.status == CafeSlotStatus.SLEEP) {
+            return
+        }
         val reactionPose = if (isSick) {
             CatPose.HISS
         } else {
@@ -290,8 +293,7 @@ class CafeViewModel(
 
         transientState.update { current ->
             current.copy(
-                activePetReactions = current.activePetReactions + (slotNumber to reactionState),
-                promptCureForCatId = if (isSick) cat.ownedCatId else current.promptCureForCatId
+                activePetReactions = current.activePetReactions + (slotNumber to reactionState)
             )
         }
 

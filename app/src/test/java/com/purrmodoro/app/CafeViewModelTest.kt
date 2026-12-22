@@ -142,7 +142,7 @@ class CafeViewModelTest {
     }
 
     @Test
-    fun `tapping sick cat triggers FERAL reaction and opens cure prompt`() = runTest {
+    fun `tapping sick cat triggers HISS reaction without opening cure prompt`() = runTest {
         val sickMochi = OwnedCat(
             ownedCatId = 1L,
             catId = 1,
@@ -173,7 +173,7 @@ class CafeViewModelTest {
         assertNotNull(reaction)
         assertEquals(CatPose.HISS, reaction!!.pose)
         assertEquals(SpriteKey.OVERLAY_SICK_PET_REACTION, reaction.overlayKey)
-        assertEquals(1L, vm.uiState.value.promptCureForCatId)
+        assertNull(vm.uiState.value.promptCureForCatId)
 
         collectJob.cancel()
     }
@@ -250,7 +250,7 @@ class CafeViewModelTest {
     }
 
     @Test
-    fun `tapping sleeping healthy cat triggers healthy petting reaction`() = runTest {
+    fun `tapping sleeping healthy cat does not trigger reaction`() = runTest {
         val mochi = OwnedCat(
             ownedCatId = 1L,
             catId = 1,
@@ -271,10 +271,49 @@ class CafeViewModelTest {
         vm.onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber = 1))
         runCurrent()
 
-        val reaction = vm.uiState.value.activePetReactions[1]
-        assertNotNull(reaction)
-        assertTrue(reaction!!.pose in CatCatalog.healthyTapReactions)
-        assertEquals(SpriteKey.OVERLAY_PET_HEARTS, reaction.overlayKey)
+        assertNull(vm.uiState.value.activePetReactions[1])
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `sit and lie slots strictly use matching reaction poses`() = runTest {
+        val mochi = OwnedCat(
+            ownedCatId = 1L,
+            catId = 1,
+            species = CatCatalog.getById(1)!!,
+            healthStatus = CatHealthStatus.HEALTHY,
+            healthPoint = 100,
+            unlockedTimeEpochMs = 1_000L
+        )
+        val matcha = OwnedCat(
+            ownedCatId = 2L,
+            catId = 2,
+            species = CatCatalog.getById(2)!!,
+            healthStatus = CatHealthStatus.HEALTHY,
+            healthPoint = 100,
+            unlockedTimeEpochMs = 1_000L
+        )
+        val slots = listOf(
+            CafeSlot(1, mochi, CafeSlotStatus.IDLE, 0.50f, 0.72f),
+            CafeSlot(2, matcha, CafeSlotStatus.IDLE, 0.24f, 0.72f),
+            CafeSlot(3, null, CafeSlotStatus.EMPTY, 0.76f, 0.72f)
+        )
+        val vm = createViewModel(FakeCafeRepository(slots, listOf(mochi, matcha)), FakeEconomyRepository())
+        val collectJob = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        assertEquals(listOf(CatPose.WASH_LIE, CatPose.MEOW_LIE), CatCatalog.lieTapReactions)
+        repeat(20) {
+            vm.onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber = 1))
+            vm.onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber = 2))
+            runCurrent()
+            val sitReaction = vm.uiState.value.activePetReactions[1]
+            val lieReaction = vm.uiState.value.activePetReactions[2]
+            assertNotNull(sitReaction)
+            assertNotNull(lieReaction)
+            assertTrue(sitReaction!!.pose in CatCatalog.sitTapReactions)
+            assertTrue(lieReaction!!.pose in CatCatalog.lieTapReactions)
+        }
         collectJob.cancel()
     }
 

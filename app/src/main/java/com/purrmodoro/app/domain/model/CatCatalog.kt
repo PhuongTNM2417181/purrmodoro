@@ -93,8 +93,7 @@ object CatCatalog {
 
     val lieTapReactions: List<CatPose> = listOf(
         CatPose.WASH_LIE,
-        CatPose.MEOW_LIE,
-        CatPose.YAWN
+        CatPose.MEOW_LIE
     )
 
     val healthyTapReactions: List<CatPose> = (sitTapReactions + lieTapReactions).distinct()
