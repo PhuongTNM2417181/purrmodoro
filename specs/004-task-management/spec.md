@@ -28,7 +28,7 @@
 
 ### User Story 1 - Task CRUD, Custom Color Tags & History-Safe Deletion (Priority: P1)
 
-From the `Tasks` tab, a user can create, view, edit, and delete tasks, and organize them with custom-colored `Tag` labels created and managed directly from the task workflow. Each task has a required title (supporting full Vietnamese diacritics), an optional single `Tag`, a priority (`LOW`, `MEDIUM`, or `HIGH`), and an optional deadline. Deleting a `Tag` unlinks it from all associated tasks without deleting those tasks, and deleting a `Task` preserves all historical focus sessions as unlinked `"Free Focus"` records so statistics, streaks, and Fish Coin balances remain untouched.
+From the `Tasks` tab, a user can create, view, edit, and delete tasks, and organize them with custom-colored `Tag` labels created and managed directly from the task workflow. Each task has a required title (supporting full Vietnamese diacritics), an optional single `Tag`, a priority (`LOW`, `MEDIUM`, or `HIGH`), and an optional deadline. Deleting a `Tag` unlinks it from all associated tasks without deleting those tasks, and deleting a `Task` preserves all historical focus sessions (`task_id = null` with `task_title_snapshot` saved) so statistics, streaks, the task title in History, and Fish Coin balances remain untouched.
 
 **Why this priority**: Task and Tag organization is the structural foundation of the `Tasks` tab; without reliable CRUD, custom tag coloring, and history-safe deletion, filtering, focus linking, and anti-farm coin rewards cannot operate safely.
 
@@ -41,7 +41,7 @@ From the `Tasks` tab, a user can create, view, edit, and delete tasks, and organ
 3. **Given** the user opens the Tag picker/manager inside the Add/Edit Task modal, **When** the user creates a new tag with a unique non-blank name (e.g., `"Đồ án tốt nghiệp"`) and chooses a custom `#RRGGBB` color from curated swatches or a custom hex input, or renames/recolors an existing tag, **Then** the tag appears alphabetically alongside `"No Tag"` and all tasks assigned to that tag immediately reflect the updated name and color.
 4. **Given** one or more tasks are linked to an existing `Tag` (e.g., `"Study"`), **When** the user deletes that `Tag` from the Tag manager, **Then** the tag is removed from the list and every previously linked task remains intact with no tag assigned (`tag_id = null`).
 5. **Given** an existing `Task` in the list, **When** the user opens it for editing and updates its title, tag, priority, or deadline (including setting a date-only deadline that defaults to `23:59:59.999` local end-of-day, or clearing the deadline), **Then** the updated attributes persist immediately without resetting `total_focused_minutes` or prior bonus-claim history.
-6. **Given** a `Task` has previously recorded `FocusSession` history, **When** the user chooses Delete and confirms the deletion prompt, **Then** the task is removed from the `Tasks` list while all linked historical `FocusSession` records remain preserved as unlinked `"Free Focus"` sessions and previously earned Fish Coins remain in the `Wallet`.
+6. **Given** a `Task` has previously recorded `FocusSession` history, **When** the user chooses Delete and confirms the deletion prompt, **Then** the task is removed from the `Tasks` list while all linked historical `FocusSession` records remain preserved (`task_id = null`, `task_title_snapshot` keeping the task's title) and previously earned Fish Coins remain in the `Wallet`.
 
 ---
 
@@ -126,7 +126,7 @@ When a user checks off an `ACTIVE` task as `COMPLETED`, the system evaluates fiv
   - `deadline`: optional local date and optional time (`HH:mm`); selecting a date without an explicit time defaults to `23:59:59.999` local end-of-day; whenever a user sets or modifies a deadline, it MUST be strictly in the future (`deadline > current_time`) or cleared (`null`), while editing non-deadline fields on an already-overdue task keeps its existing deadline unchanged.
 - **FR-002**: System MUST reject saving a task with an empty or whitespace-only title and display inline validation feedback without dismissing the modal.
 - **FR-003**: System MUST preserve `total_focused_minutes`, `completion_bonus_claimed_status`, `bonus_claimed_date`, `created_time`, and `completed_time` when editing a task's title, tag, priority, or deadline.
-- **FR-004**: System MUST require confirmation before deleting a task and, upon confirmation, delete the task while preserving all linked historical `FocusSession` records as unlinked `"Free Focus"` sessions (`task_id = null`) and keeping all previously earned Fish Coins in `Wallet`.
+- **FR-004**: System MUST require confirmation before deleting a task and, upon confirmation, delete the task while preserving all linked historical `FocusSession` records (`task_id = null`, keeping `task_title_snapshot` so Recent Sessions still displays the plain task title; falling back to `"Free Focus"` only when no task was ever linked) and keeping all previously earned Fish Coins in `Wallet`.
 - **FR-005**: While a task is linked to an active (`RUNNING` or `PAUSED`) Focus session, the system MUST block both marking that task `COMPLETED` and deleting it, displaying a clear notice (`"Finish or cancel your active Focus session first"`) with a shortcut to return to `Focus Session`. (Editing non-destructive metadata such as title, tag, or priority remains allowed.)
 
 #### 2. Custom Color Tag CRUD
@@ -175,6 +175,9 @@ When a user checks off an `ACTIVE` task as `COMPLETED`, the system evaluates fiv
   - Else when `total_focused_minutes < 25`: `"X/25m to unlock +20c"`
   - Else when `todayClaimedCount >= 3`: `"Focused >=25m · Daily bonus cap (3/3) reached"`
   - Else: `"Focused >=25m · +20c ready"`
+- **FR-022**: The `Tasks` tab MUST support long-press multi-selection on task cards to enter Selection Mode (`Back` or `×` exits, `All` toggles all visible filtered tasks), enabling:
+  - **Batch Edit Tag**: Assign a single `Tag` or clear to `"No Tag"` across all selected tasks in one transaction (allowed even if a selected task is linked to an active Focus session).
+  - **Batch Delete**: Display a confirmation warning dialog before deleting; atomically snapshot `task_title_snapshot` and preserve daily bonus quota for deleted tasks, and **skip** any task currently linked to a `RUNNING` or `PAUSED` Focus session (deleting all other selected tasks and surfacing a notice with a shortcut to `Focus Session`).
 
 ---
 
@@ -194,7 +197,7 @@ When a user checks off an `ACTIVE` task as `COMPLETED`, the system evaluates fiv
 
 - **SC-001**: `100%` of task completion evaluations across all test cases (eligible, `< 25m` focus, `1ms` past deadline, `4th` eligible task on the same local day, reopen/re-complete, and same-day delete-after-claim) enforce the exact `+20` Fish Coin reward and `3/day` (`+60` coins max) cap with `0` double payouts or negative balances.
 - **SC-002**: Users can create a task with a custom-colored tag in under `15` seconds, filter instantaneously across `All`/`Active`/`Completed` and optional `Tag` filters, and launch a task-linked Focus session in `1` tap from any `ACTIVE` task card.
-- **SC-003**: `100%` of tag deletions leave all linked tasks intact without tags, and `100%` of task deletions preserve all linked focus session records in `"Free Focus"` history without reducing Focus statistics, streaks, or Wallet balances.
+- **SC-003**: `100%` of tag deletions leave all linked tasks intact without tags, and `100%` of task deletions preserve all linked focus session records (retaining `task_title_snapshot`) without reducing Focus statistics, streaks, or Wallet balances.
 - **SC-004**: `100%` of `ACTIVE` tasks past their deadline display the `OVERDUE` indicator and forfeit the `+20` bonus at the exact `current_time > deadline` boundary while on-time tasks (`current_time <= deadline`) remain eligible.
 - **SC-005**: `100%` of Vietnamese diacritic task titles and custom `#RRGGBB` tag chips render cleanly without clipping or unreadable contrast across Light and Dark modes on `360dp`-wide viewports.
 
@@ -208,5 +211,5 @@ When a user checks off an `ACTIVE` task as `COMPLETED`, the system evaluates fiv
   - **`004-task-management` owns (In Scope)**: All Task & Tag CRUD, Task filtering/ordering/`OVERDUE` derivation, the `Tasks` tab screen and Add/Edit Task & Tag modals, task focus-progress accumulation contract, and the atomic `+20` coin anti-farm completion reward policy.
   - **`002-pomodoro-timer` owns (Out of Scope for `004`)**: Rendering the Active Task Banner inside `Focus Session`, running the countdown timer, enforcing the single-active-timer guard during session start, and invoking `004`'s task focus-minute accumulation contract upon `COMPLETED` `FOCUS` sessions.
   - **`003-cafe-catdex-economy` owns (Out of Scope for `004`)**: Wallet currency storage/Gacha/Shop/Catdex mechanics beyond receiving `+20` task bonus credits into the shared singleton `Wallet`.
-  - **`005-statistics` owns (Out of Scope for `004`)**: Aggregating `FocusSession` history (including `"Free Focus"` records left after task deletion) into Streak, KPI cards, and charts.
+  - **`005-statistics` owns (Out of Scope for `004`)**: Aggregating `FocusSession` history (including `task_title_snapshot` records preserved after task deletion) into Streak, KPI cards, and charts.
 - **MVP Exclusions**: Subtasks, recurring tasks, calendar sync, deadline push notifications/alarms, and manual drag-and-drop task reordering are deferred outside MVP scope.

@@ -15,6 +15,7 @@ import com.purrmodoro.app.domain.model.TaskItem
 import com.purrmodoro.app.domain.model.TaskPriority
 import com.purrmodoro.app.domain.model.TaskStatus
 import com.purrmodoro.app.domain.model.TaskValidationException
+import com.purrmodoro.app.domain.repository.BatchDeleteResult
 import com.purrmodoro.app.domain.repository.TagMutationResult
 import com.purrmodoro.app.domain.repository.TaskBlockedByActiveTimerException
 import com.purrmodoro.app.domain.repository.TaskMutationResult
@@ -44,6 +45,7 @@ class RoomTaskRepository(
     private val taskDao = database.taskDao()
     private val tagDao = database.tagDao()
     private val walletDao = database.walletDao()
+    private val focusSessionDao = database.focusSessionDao()
     private val taskQuotaMutex = Mutex()
 
     override fun observeTasksWithTags(): Flow<List<TaskItem>> {
@@ -195,9 +197,71 @@ class RoomTaskRepository(
             database.withTransaction {
                 val existing = taskDao.getById(taskId)
                     ?: return@withTransaction TaskMutationResult.NotFound
+                focusSessionDao.updateTaskTitleSnapshot(existing.taskId, existing.title)
                 taskDao.deleteById(existing.taskId)
                 TaskMutationResult.Success(taskId)
             }
+        }
+    }
+
+    override suspend fun updateTasksTag(taskIds: Set<Long>, tagId: Long?): Int {
+        if (taskIds.isEmpty()) return 0
+        return database.withTransaction {
+            val resolvedTagId = tagId?.takeIf { tagDao.getById(it) != null }
+            val ids = taskIds.toList()
+            val existingCount = taskDao.getByIds(ids).size
+            if (existingCount > 0) {
+                taskDao.updateTagForTasks(ids, resolvedTagId)
+            }
+            existingCount
+        }
+    }
+
+    override suspend fun deleteTasksBatch(taskIds: Set<Long>): BatchDeleteResult {
+        if (taskIds.isEmpty()) return BatchDeleteResult(deletedCount = 0, skippedActiveTaskId = null)
+        return taskQuotaMutex.withLock {
+            val activeLink = observeActiveTimerLink().first()
+            val skippedActiveTaskId = if (activeLink.isTimerActive && activeLink.linkedTaskId in taskIds) {
+                activeLink.linkedTaskId
+            } else {
+                null
+            }
+            val deletableIds = taskIds.filterNot { it == skippedActiveTaskId }
+            if (deletableIds.isEmpty()) {
+                return@withLock BatchDeleteResult(deletedCount = 0, skippedActiveTaskId = skippedActiveTaskId)
+            }
+
+            val now = clockProvider.nowEpochMs()
+            val today = localDateResolver.toLocalDateString(now)
+            val quotaPrefs = userPrefsDataStore.taskBonusQuota.first()
+            var preDeleteSyncCount: Int? = null
+            database.withTransaction {
+                val existingTasks = taskDao.getByIds(deletableIds)
+                if (existingTasks.any { it.completionBonusClaimedStatus && it.bonusClaimedDate == today }) {
+                    preDeleteSyncCount = effectiveDailyBonusCount(
+                        localDate = today,
+                        dbCount = taskDao.getDailyBonusCount(today),
+                        quotaPrefs = quotaPrefs
+                    )
+                }
+            }
+            preDeleteSyncCount?.let { count ->
+                withContext(NonCancellable) {
+                    userPrefsDataStore.recordTaskBonusClaimed(today, count)
+                }
+            }
+
+            val deletedCount = database.withTransaction {
+                val existingTasks = taskDao.getByIds(deletableIds)
+                if (existingTasks.isEmpty()) return@withTransaction 0
+                existingTasks.forEach { task ->
+                    focusSessionDao.updateTaskTitleSnapshot(task.taskId, task.title)
+                }
+                val idsToDelete = existingTasks.map { it.taskId }
+                taskDao.deleteByIds(idsToDelete)
+                idsToDelete.size
+            }
+            BatchDeleteResult(deletedCount = deletedCount, skippedActiveTaskId = skippedActiveTaskId)
         }
     }
 

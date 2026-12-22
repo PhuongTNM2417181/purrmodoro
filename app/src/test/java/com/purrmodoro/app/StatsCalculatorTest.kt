@@ -431,4 +431,30 @@ class StatsCalculatorTest {
         currentZone = TimeZone.of("Asia/Ho_Chi_Minh")
         assertEquals(LocalDate.parse("2026-12-18"), calc.todayLocalDate())
     }
+
+    @Test
+    fun `buildRecentSessions prefers live task title, falls back to taskTitleSnapshot, then Free Focus`() {
+        val calc = calculatorAt("2026-12-17")
+        val sessions = listOf(
+            session(1, "2026-12-17", taskId = 10L, startTimeEpochMs = 3_000L).copy(
+                taskTitleSnapshot = "Old Name"
+            ),
+            session(2, "2026-12-17", taskId = null, startTimeEpochMs = 2_000L).copy(
+                taskTitleSnapshot = "Deleted Task Name"
+            ),
+            session(3, "2026-12-17", taskId = null, startTimeEpochMs = 1_000L).copy(
+                taskTitleSnapshot = null
+            )
+        )
+
+        val recent = calc.buildRecentSessions(
+            sessions = sessions,
+            taskTitles = mapOf(10L to "Renamed Task")
+        )
+
+        assertEquals(
+            listOf("Renamed Task", "Deleted Task Name", StatsCalculator.FREE_FOCUS_LABEL),
+            recent.map { it.taskTitle }
+        )
+    }
 }

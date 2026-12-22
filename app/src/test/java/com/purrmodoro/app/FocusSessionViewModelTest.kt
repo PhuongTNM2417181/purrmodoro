@@ -561,6 +561,7 @@ class FocusSessionViewModelTest {
         assertEquals(25, recorded.fishCoinsEarned)
         assertEquals(2, recorded.catId)
         assertEquals(10L, recorded.taskId)
+        assertEquals("Study Kotlin", recorded.taskTitleSnapshot)
 
         val modal = vm.uiState.value.completionModal
         assertNotNull(modal)

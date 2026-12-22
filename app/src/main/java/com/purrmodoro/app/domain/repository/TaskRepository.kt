@@ -21,6 +21,11 @@ sealed interface TagMutationResult {
     data object NotFound : TagMutationResult
 }
 
+data class BatchDeleteResult(
+    val deletedCount: Int,
+    val skippedActiveTaskId: Long?
+)
+
 class TaskBlockedByActiveTimerException(
     val linkedTaskId: Long
 ) : IllegalStateException("Task $linkedTaskId is locked by an active Focus session.")
@@ -54,6 +59,8 @@ interface TaskRepository {
     ): TaskMutationResult
 
     suspend fun deleteTask(taskId: Long): TaskMutationResult
+    suspend fun updateTasksTag(taskIds: Set<Long>, tagId: Long?): Int
+    suspend fun deleteTasksBatch(taskIds: Set<Long>): BatchDeleteResult
 
     // Anti-farm completion toggle & Focus accumulation
     suspend fun toggleTaskCompletion(taskId: Long): Result<TaskCompletionResult>

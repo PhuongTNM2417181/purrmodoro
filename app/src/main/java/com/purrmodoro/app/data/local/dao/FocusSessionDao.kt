@@ -32,6 +32,9 @@ interface FocusSessionDao {
     )
     suspend fun hasCompletedSessionForStartTime(mode: String, startTimeEpochMs: Long): Boolean
 
+    @Query("UPDATE FocusSession SET task_title_snapshot = :title WHERE task_id = :taskId")
+    suspend fun updateTaskTitleSnapshot(taskId: Long, title: String)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(session: FocusSessionEntity): Long
 }

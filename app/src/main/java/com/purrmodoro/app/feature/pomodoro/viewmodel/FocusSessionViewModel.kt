@@ -536,6 +536,7 @@ class FocusSessionViewModel(
                         if (outcome.companionCatId != null && outcome.hpPenalty > 0) {
                             cafeRepository.applyGiveUpPenalty(outcome.companionCatId)
                         }
+                        val taskTitleSnapshot = outcome.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
                         pomodoroRepository.recordSession(
                             FocusSessionRecord(
                                 taskId = outcome.linkedTaskId,
@@ -548,7 +549,8 @@ class FocusSessionViewModel(
                                 startTimeEpochMs = outcome.startedEpochMs,
                                 endTimeEpochMs = outcome.endedEpochMs,
                                 localDate = localDateProvider(outcome.endedEpochMs),
-                                fishCoinsEarned = 0
+                                fishCoinsEarned = 0,
+                                taskTitleSnapshot = taskTitleSnapshot
                             )
                         )
                     }
@@ -685,6 +687,8 @@ class FocusSessionViewModel(
                 null
             }
 
+            val linkedTaskTitle = current.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
+
             // Atomically record FocusSession, unlock rolled cat, credit Fish Coins, and add task focus minutes.
             val settlement = pomodoroRepository.settleCompletedFocusSession(
                 record = FocusSessionRecord(
@@ -698,7 +702,8 @@ class FocusSessionViewModel(
                     startTimeEpochMs = startTime,
                     endTimeEpochMs = endTime,
                     localDate = localDate,
-                    fishCoinsEarned = coinsEarned
+                    fishCoinsEarned = coinsEarned,
+                    taskTitleSnapshot = linkedTaskTitle
                 ),
                 unlockCatId = catIdToUnlock,
                 unlockedTimeEpochMs = endTime,
@@ -754,7 +759,6 @@ class FocusSessionViewModel(
                 }
             }
 
-            val linkedTaskTitle = current.linkedTaskId?.let { pomodoroRepository.getTaskSummary(it)?.title }
             timerSessionManager.completeSession()
 
             draftState.update {

@@ -13,5 +13,6 @@ data class FocusSessionRecord(
     val startTimeEpochMs: Long,
     val endTimeEpochMs: Long,
     val localDate: String,
-    val fishCoinsEarned: Int
+    val fishCoinsEarned: Int,
+    val taskTitleSnapshot: String? = null
 )

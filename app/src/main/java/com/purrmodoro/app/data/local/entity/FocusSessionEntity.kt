@@ -74,5 +74,8 @@ data class FocusSessionEntity(
     val localDate: String,
 
     @ColumnInfo(name = "fish_coins_earned")
-    val fishCoinsEarned: Int = 0
+    val fishCoinsEarned: Int = 0,
+
+    @ColumnInfo(name = "task_title_snapshot")
+    val taskTitleSnapshot: String? = null
 )

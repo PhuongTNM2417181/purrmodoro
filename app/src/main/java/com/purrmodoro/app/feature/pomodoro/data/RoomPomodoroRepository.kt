@@ -150,6 +150,7 @@ class RoomPomodoroRepository(
         startTime = startTimeEpochMs,
         endTime = endTimeEpochMs,
         localDate = localDate,
-        fishCoinsEarned = fishCoinsEarned
+        fishCoinsEarned = fishCoinsEarned,
+        taskTitleSnapshot = taskTitleSnapshot
     )
 }

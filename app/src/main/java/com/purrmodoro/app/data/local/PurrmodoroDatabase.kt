@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.purrmodoro.app.data.local.dao.CafeSlotDao
 import com.purrmodoro.app.data.local.dao.CatCatalogDao
@@ -37,7 +38,7 @@ import com.purrmodoro.app.domain.model.EconomyConfig
         InventoryItemEntity::class,
         FocusSessionEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class PurrmodoroDatabase : RoomDatabase() {
@@ -55,12 +56,28 @@ abstract class PurrmodoroDatabase : RoomDatabase() {
     companion object {
         const val DATABASE_NAME = "purrmodoro.db"
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE FocusSession ADD COLUMN task_title_snapshot TEXT")
+                db.execSQL(
+                    """
+                    UPDATE FocusSession
+                    SET task_title_snapshot = (
+                        SELECT title FROM Task WHERE Task.task_id = FocusSession.task_id
+                    )
+                    WHERE task_id IS NOT NULL
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun build(context: Context): PurrmodoroDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 PurrmodoroDatabase::class.java,
                 DATABASE_NAME
             )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(DatabaseCallback())
                 .build()
         }

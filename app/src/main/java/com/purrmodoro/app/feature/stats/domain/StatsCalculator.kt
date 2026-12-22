@@ -144,6 +144,7 @@ class StatsCalculator(
                 val taskTitle = session.taskId
                     ?.let { taskTitles[it] }
                     ?.takeIf { it.isNotBlank() }
+                    ?: session.taskTitleSnapshot?.takeIf { it.isNotBlank() }
                     ?: FREE_FOCUS_LABEL
                 RecentSessionItem(
                     sessionId = session.sessionId,

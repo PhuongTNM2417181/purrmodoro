@@ -33,6 +33,15 @@ sealed interface TasksUiEvent {
     data class RequestDeleteTag(val tag: Tag) : TasksUiEvent
     data object ConfirmDeleteTag : TasksUiEvent
     data object DismissDeleteTag : TasksUiEvent
+    data class ToggleTaskSelection(val taskId: Long) : TasksUiEvent
+    data object SelectAllVisibleTasks : TasksUiEvent
+    data object ClearTaskSelection : TasksUiEvent
+    data object OpenBatchTagDialog : TasksUiEvent
+    data object DismissBatchTagDialog : TasksUiEvent
+    data class ApplyBatchTag(val tagId: Long?) : TasksUiEvent
+    data object RequestBatchDelete : TasksUiEvent
+    data object DismissBatchDelete : TasksUiEvent
+    data object ConfirmBatchDelete : TasksUiEvent
     data object RefreshClock : TasksUiEvent
     data object DismissSnackbar : TasksUiEvent
 }

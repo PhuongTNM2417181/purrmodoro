@@ -7,6 +7,7 @@ import com.purrmodoro.app.domain.model.TaskCompletionResult
 import com.purrmodoro.app.domain.model.TaskItem
 import com.purrmodoro.app.domain.model.TaskPriority
 import com.purrmodoro.app.domain.model.TaskStatus
+import com.purrmodoro.app.domain.repository.BatchDeleteResult
 import com.purrmodoro.app.domain.repository.TagMutationResult
 import com.purrmodoro.app.domain.repository.TaskMutationResult
 import com.purrmodoro.app.domain.repository.TaskRepository
@@ -89,6 +90,34 @@ class TasksViewModelTest {
         override suspend fun deleteTask(taskId: Long): TaskMutationResult {
             tasksFlow.value = tasksFlow.value.filterNot { it.taskId == taskId }
             return TaskMutationResult.Success(taskId)
+        }
+
+        override suspend fun updateTasksTag(taskIds: Set<Long>, tagId: Long?): Int {
+            val resolvedTag = tagId?.let { id -> tagsFlow.value.firstOrNull { it.tagId == id } }
+            var count = 0
+            tasksFlow.value = tasksFlow.value.map { task ->
+                if (task.taskId in taskIds) {
+                    count += 1
+                    task.copy(tag = resolvedTag)
+                } else {
+                    task
+                }
+            }
+            return count
+        }
+
+        override suspend fun deleteTasksBatch(taskIds: Set<Long>): BatchDeleteResult {
+            val activeLink = activeLinkFlow.value
+            val skippedId = if (activeLink.isTimerActive && activeLink.linkedTaskId in taskIds) {
+                activeLink.linkedTaskId
+            } else {
+                null
+            }
+            val deletableIds = taskIds.filterNot { it == skippedId }.toSet()
+            val before = tasksFlow.value.size
+            tasksFlow.value = tasksFlow.value.filterNot { it.taskId in deletableIds }
+            val deletedCount = before - tasksFlow.value.size
+            return BatchDeleteResult(deletedCount = deletedCount, skippedActiveTaskId = skippedId)
         }
 
         override suspend fun toggleTaskCompletion(taskId: Long): Result<TaskCompletionResult> {
@@ -226,5 +255,58 @@ class TasksViewModelTest {
         gate.complete(Unit)
         runCurrent()
         assertEquals(1, repo.toggleCallCount)
+    }
+
+    @Test
+    fun `batch tag update assigns tag to all selected tasks and clears selection`() = runTest {
+        val studyTag = Tag(tagId = 5L, name = "Study", customColorHex = "#B86B77")
+        val repo = FakeTaskRepository(
+            initialTasks = listOf(sampleTask(1L), sampleTask(2L), sampleTask(3L)),
+            initialTags = listOf(studyTag)
+        )
+        val vm = createViewModel(repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(TasksUiEvent.ToggleTaskSelection(1L))
+        vm.onEvent(TasksUiEvent.ToggleTaskSelection(3L))
+        runCurrent()
+        assertEquals(setOf(1L, 3L), vm.uiState.value.selectedTaskIds)
+        assertTrue(vm.uiState.value.isSelectionMode)
+
+        vm.onEvent(TasksUiEvent.ApplyBatchTag(5L))
+        runCurrent()
+
+        assertTrue(vm.uiState.value.selectedTaskIds.isEmpty())
+        assertEquals(studyTag, repo.tasksFlow.value.first { it.taskId == 1L }.tag)
+        assertNull(repo.tasksFlow.value.first { it.taskId == 2L }.tag)
+        assertEquals(studyTag, repo.tasksFlow.value.first { it.taskId == 3L }.tag)
+        assertEquals(TasksSnackbarMessage.BatchTagUpdated(2, "Study"), vm.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `batch delete skips active focus task and deletes remaining selected tasks`() = runTest {
+        val repo = FakeTaskRepository(
+            initialTasks = listOf(sampleTask(1L), sampleTask(2L), sampleTask(3L)),
+            initialLink = ActiveTimerLinkState(isTimerActive = true, linkedTaskId = 2L)
+        )
+        val vm = createViewModel(repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(TasksUiEvent.SelectAllVisibleTasks)
+        runCurrent()
+        assertEquals(setOf(1L, 2L, 3L), vm.uiState.value.selectedTaskIds)
+
+        vm.onEvent(TasksUiEvent.RequestBatchDelete)
+        runCurrent()
+        assertTrue(vm.uiState.value.isBatchDeleteDialogOpen)
+
+        vm.onEvent(TasksUiEvent.ConfirmBatchDelete)
+        runCurrent()
+
+        assertEquals(listOf(2L), repo.tasksFlow.value.map { it.taskId })
+        assertTrue(vm.uiState.value.selectedTaskIds.isEmpty())
+        assertEquals(TasksSnackbarMessage.BatchDeleted(2, skippedActive = true), vm.uiState.value.snackbarMessage)
     }
 }

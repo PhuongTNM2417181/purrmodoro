@@ -3,9 +3,11 @@ package com.purrmodoro.app.feature.tasks.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +58,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun TaskCard(
     model: TaskCardUiModel,
@@ -65,7 +67,11 @@ fun TaskCard(
     onFocus: () -> Unit,
     modifier: Modifier = Modifier,
     linkedTimer: ActiveTimerBannerState? = null,
-    onOpenActiveFocus: () -> Unit = onFocus
+    onOpenActiveFocus: () -> Unit = onFocus,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongPress: () -> Unit = {},
+    onToggleSelection: () -> Unit = {}
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
@@ -74,13 +80,19 @@ fun TaskCard(
     val isCompleted = task.status == TaskStatus.COMPLETED
     val isActivelyLinked = model.isLockedByActiveTimer || linkedTimer != null
 
-    val containerColor = if (isCompleted) colors.surfaceSubtle else colors.surface
+    val containerColor = when {
+        isSelected -> colors.surfaceSubtle
+        isCompleted -> colors.surfaceSubtle
+        else -> colors.surface
+    }
     val borderColor = when {
+        isSelected -> colors.primary
         isActivelyLinked -> colors.primary
         !isCompleted -> colors.inkBorder
         else -> colors.border
     }
     val ledgeColor = when {
+        isSelected -> colors.primary
         isActivelyLinked -> colors.primary
         !isCompleted -> colors.surfaceLedge
         else -> colors.border
@@ -97,10 +109,14 @@ fun TaskCard(
                 containerColor = containerColor,
                 borderColor = borderColor,
                 ledgeColor = ledgeColor,
-                borderWidth = if (!isCompleted || isActivelyLinked) 2.dp else 1.5.dp,
+                borderWidth = if (!isCompleted || isActivelyLinked || isSelected) 2.dp else 1.5.dp,
                 ledgeHeight = 3.dp
             )
-            .clickable(role = Role.Button, onClick = onEdit)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = if (isSelectionMode) onToggleSelection else onEdit,
+                onLongClick = onLongPress
+            )
             .padding(start = spacing.xs, end = spacing.md, top = spacing.sm, bottom = spacing.sm + 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.xs)
@@ -112,19 +128,19 @@ fun TaskCard(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     role = Role.Checkbox,
-                    onClick = onToggleCompletion
+                    onClick = if (isSelectionMode) onToggleSelection else onToggleCompletion
                 ),
             contentAlignment = Alignment.Center
         ) {
             Checkbox(
-                checked = isCompleted,
+                checked = if (isSelectionMode) isSelected else isCompleted,
                 onCheckedChange = null,
                 modifier = Modifier.graphicsLayer {
-                    alpha = if (isActivelyLinked && !isCompleted) 0.4f else 1f
+                    alpha = if (!isSelectionMode && isActivelyLinked && !isCompleted) 0.4f else 1f
                 },
                 colors = CheckboxDefaults.colors(
-                    checkedColor = colors.secondary,
-                    uncheckedColor = if (isActivelyLinked) colors.border else colors.inkBorder,
+                    checkedColor = if (isSelectionMode) colors.primary else colors.secondary,
+                    uncheckedColor = if (isSelectionMode) colors.inkBorder else if (isActivelyLinked) colors.border else colors.inkBorder,
                     checkmarkColor = colors.onPrimary
                 )
             )
@@ -227,7 +243,7 @@ fun TaskCard(
             }
 
             // Line 4: Focus progress / bonus readiness (always shown for ACTIVE tasks per FR-013, FR-021)
-            if (!isCompleted) {
+            if (!isCompleted && !isSelectionMode) {
                 val targetMin = EconomyConfig.TASK_BONUS_MIN_FOCUS_MINUTES
                 val bonusCoins = EconomyConfig.TASK_COMPLETION_BONUS_COINS
                 val dailyCap = EconomyConfig.TASK_DAILY_BONUS_CAP
@@ -297,7 +313,7 @@ fun TaskCard(
             }
         }
 
-        if (!isCompleted) {
+        if (!isCompleted && !isSelectionMode) {
             if (linkedTimer != null) {
                 InlineTaskTimerPill(
                     formattedRemaining = linkedTimer.formattedRemaining,
