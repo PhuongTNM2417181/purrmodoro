@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -243,7 +242,6 @@ fun PurrmodoroNavShell(
                         end = innerPadding.calculateEndPadding(layoutDirection),
                         bottom = innerPadding.calculateBottomPadding()
                     )
-                    .consumeWindowInsets(innerPadding)
             ) {
                 composable(PurrmodoroRoute.Tasks.route) {
                     tasksContent(
@@ -272,7 +270,9 @@ fun PurrmodoroNavShell(
                     PurrmodoroTopBarScreen(
                         title = "Stats",
                         coinBalance = coinBalance,
-                        onCoinClick = onCoinClick
+                        onCoinClick = onCoinClick,
+                        showDivider = false,
+                        useSeamlessBackground = true
                     ) {
                         statsContent { navigateToFocusSession(null) }
                     }
@@ -334,6 +334,8 @@ private fun PurrmodoroTopBarScreen(
     coinBalance: Int,
     onCoinClick: (() -> Unit)?,
     onBackClick: (() -> Unit)? = null,
+    showDivider: Boolean = true,
+    useSeamlessBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colors = PurrmodoroTheme.colors
@@ -346,7 +348,7 @@ private fun PurrmodoroTopBarScreen(
     ) {
         TopAppBar(
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = colors.surface,
+                containerColor = if (useSeamlessBackground) colors.background else colors.surface,
                 titleContentColor = colors.textPrimary,
                 navigationIconContentColor = colors.textPrimary
             ),
@@ -375,7 +377,9 @@ private fun PurrmodoroTopBarScreen(
                 )
             }
         )
-        HorizontalDivider(thickness = 1.5.dp, color = colors.border)
+        if (showDivider) {
+            HorizontalDivider(thickness = 1.5.dp, color = colors.border)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
