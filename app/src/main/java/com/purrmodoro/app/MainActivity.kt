@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
                                     cafeRepository = appContainer.cafeRepository,
                                     economyRepository = appContainer.economyRepository,
                                     debugGachaOverrideHolder = appContainer.debugGachaOverrideHolder,
+                                    debugDemoSeeder = appContainer.debugDemoSeeder,
                                     completedFocusDatesFlow = appContainer.statsRepository
                                         .observeCompletedFocusSessions()
                                         .map { sessions -> sessions.map { it.localDate } },

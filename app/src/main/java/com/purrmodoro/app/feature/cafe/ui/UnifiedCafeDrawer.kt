@@ -219,7 +219,9 @@ private fun UnifiedCafeDrawerBody(
                         onDebugGrantCoins = { onEvent(CafeUiEvent.OnDebugGrantCoins) },
                         onDebugSetForcedGacha = { override, label ->
                             onEvent(CafeUiEvent.OnDebugSetForcedGacha(override, label))
-                        }
+                        },
+                        onDebugSeedDemoData = { onEvent(CafeUiEvent.OnDebugSeedDemoData) },
+                        onDebugResetDemoData = { onEvent(CafeUiEvent.OnDebugResetDemoData) }
                     )
 
                     CafeDrawerTab.BAG -> BagTabContent(

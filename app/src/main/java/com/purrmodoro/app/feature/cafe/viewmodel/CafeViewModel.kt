@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.purrmodoro.app.core.platform.ClockProvider
 import com.purrmodoro.app.domain.common.StreakCalculator
 import com.purrmodoro.app.domain.common.TimerFormatter
+import com.purrmodoro.app.domain.economy.DebugDemoSeeder
 import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
 import com.purrmodoro.app.domain.model.CafeSlotStatus
 import com.purrmodoro.app.domain.model.CatCatalog
@@ -58,6 +59,7 @@ class CafeViewModel(
     private val cafeRepository: CafeRepository,
     private val economyRepository: EconomyRepository,
     private val debugGachaOverrideHolder: DebugGachaOverrideHolder,
+    private val debugDemoSeeder: DebugDemoSeeder? = null,
     completedFocusDatesFlow: Flow<List<String>>,
     private val clockProvider: ClockProvider,
     private val todayLocalDateProvider: () -> String,
@@ -243,6 +245,12 @@ class CafeViewModel(
                     debugGachaOverrideHolder.setOverride(event.override)
                     transientState.update { it.copy(forcedGachaLabel = event.label) }
                 }
+            }
+            CafeUiEvent.OnDebugSeedDemoData -> {
+                if (isDebugMode) handleDebugSeedDemoData()
+            }
+            CafeUiEvent.OnDebugResetDemoData -> {
+                if (isDebugMode) handleDebugResetDemoData()
             }
         }
     }
@@ -453,6 +461,34 @@ class CafeViewModel(
             economyRepository.debugGrantCoins(EconomyConfig.DEBUG_GRANT_COINS_AMOUNT)
             transientState.update {
                 it.copy(feedbackMessage = "+${EconomyConfig.DEBUG_GRANT_COINS_AMOUNT} Fish Coins granted.")
+            }
+        }
+    }
+
+    private fun handleDebugSeedDemoData() {
+        val seeder = debugDemoSeeder ?: return
+        viewModelScope.launch {
+            seeder.seedDemoData()
+            todayLocalDateState.value = todayLocalDateProvider()
+            transientState.update {
+                it.copy(
+                    activePetReactions = emptyMap(),
+                    feedbackMessage = "Demo data seeded (Cafe, Tasks & 30d Stats)."
+                )
+            }
+        }
+    }
+
+    private fun handleDebugResetDemoData() {
+        val seeder = debugDemoSeeder ?: return
+        viewModelScope.launch {
+            seeder.resetToFreshState()
+            todayLocalDateState.value = todayLocalDateProvider()
+            transientState.update {
+                it.copy(
+                    activePetReactions = emptyMap(),
+                    feedbackMessage = "Reset to clean starter state."
+                )
             }
         }
     }

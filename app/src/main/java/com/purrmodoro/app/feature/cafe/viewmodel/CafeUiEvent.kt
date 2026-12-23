@@ -22,4 +22,6 @@ sealed interface CafeUiEvent {
     data object OnConsumeFeedbackMessage : CafeUiEvent
     data object OnDebugGrantCoins : CafeUiEvent
     data class OnDebugSetForcedGacha(val override: ForcedGachaOverride?, val label: String) : CafeUiEvent
+    data object OnDebugSeedDemoData : CafeUiEvent
+    data object OnDebugResetDemoData : CafeUiEvent
 }

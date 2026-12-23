@@ -41,7 +41,9 @@ internal fun ShopTabContent(
     onBuyItem: (Int) -> Unit,
     forcedGachaLabel: String = "Auto",
     onDebugGrantCoins: () -> Unit = {},
-    onDebugSetForcedGacha: (ForcedGachaOverride?, String) -> Unit = { _, _ -> }
+    onDebugSetForcedGacha: (ForcedGachaOverride?, String) -> Unit = { _, _ -> },
+    onDebugSeedDemoData: () -> Unit = {},
+    onDebugResetDemoData: () -> Unit = {}
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
@@ -147,6 +149,32 @@ internal fun ShopTabContent(
                     text = "+${EconomyConfig.DEBUG_GRANT_COINS_AMOUNT} FISH COINS",
                     style = typography.labelBadge
                 )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PurrButton(
+                    onClick = onDebugSeedDemoData,
+                    variant = PurrButtonVariant.Secondary,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "SEED DEMO",
+                        style = typography.labelBadge
+                    )
+                }
+                PurrButton(
+                    onClick = onDebugResetDemoData,
+                    variant = PurrButtonVariant.Danger,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = "RESET FRESH",
+                        style = typography.labelBadge
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
