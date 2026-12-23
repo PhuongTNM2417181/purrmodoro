@@ -2,6 +2,7 @@ package com.purrmodoro.app
 
 import com.purrmodoro.app.core.platform.ClockProvider
 import com.purrmodoro.app.domain.economy.DebugGachaOverrideHolder
+import com.purrmodoro.app.domain.economy.ForcedGachaOverride
 import com.purrmodoro.app.domain.model.CafeSlot
 import com.purrmodoro.app.domain.model.CafeSlotStatus
 import com.purrmodoro.app.domain.model.CatCatalog
@@ -141,7 +142,7 @@ class CafeViewModelTest {
     }
 
     @Test
-    fun `tapping sick cat triggers FERAL reaction and opens cure prompt`() = runTest {
+    fun `tapping sick cat triggers HISS reaction without opening cure prompt`() = runTest {
         val sickMochi = OwnedCat(
             ownedCatId = 1L,
             catId = 1,
@@ -172,7 +173,7 @@ class CafeViewModelTest {
         assertNotNull(reaction)
         assertEquals(CatPose.HISS, reaction!!.pose)
         assertEquals(SpriteKey.OVERLAY_SICK_PET_REACTION, reaction.overlayKey)
-        assertEquals(1L, vm.uiState.value.promptCureForCatId)
+        assertNull(vm.uiState.value.promptCureForCatId)
 
         collectJob.cancel()
     }
@@ -246,6 +247,158 @@ class CafeViewModelTest {
         assertEquals("04:15", pausedPill.formattedRemaining)
 
         collectJob.cancel()
+    }
+
+    @Test
+    fun `tapping sleeping healthy cat does not trigger reaction`() = runTest {
+        val mochi = OwnedCat(
+            ownedCatId = 1L,
+            catId = 1,
+            species = CatCatalog.getById(1)!!,
+            healthStatus = CatHealthStatus.HEALTHY,
+            healthPoint = 100,
+            unlockedTimeEpochMs = 1_000L
+        )
+        val sleepingSlots = listOf(
+            CafeSlot(1, mochi, CafeSlotStatus.SLEEP, 0.50f, 0.72f),
+            CafeSlot(2, null, CafeSlotStatus.EMPTY, 0.24f, 0.72f),
+            CafeSlot(3, null, CafeSlotStatus.EMPTY, 0.76f, 0.72f)
+        )
+        val vm = createViewModel(FakeCafeRepository(sleepingSlots, listOf(mochi)), FakeEconomyRepository())
+        val collectJob = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        vm.onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber = 1))
+        runCurrent()
+
+        assertNull(vm.uiState.value.activePetReactions[1])
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `sit and lie slots strictly use matching reaction poses`() = runTest {
+        val mochi = OwnedCat(
+            ownedCatId = 1L,
+            catId = 1,
+            species = CatCatalog.getById(1)!!,
+            healthStatus = CatHealthStatus.HEALTHY,
+            healthPoint = 100,
+            unlockedTimeEpochMs = 1_000L
+        )
+        val matcha = OwnedCat(
+            ownedCatId = 2L,
+            catId = 2,
+            species = CatCatalog.getById(2)!!,
+            healthStatus = CatHealthStatus.HEALTHY,
+            healthPoint = 100,
+            unlockedTimeEpochMs = 1_000L
+        )
+        val slots = listOf(
+            CafeSlot(1, mochi, CafeSlotStatus.IDLE, 0.50f, 0.72f),
+            CafeSlot(2, matcha, CafeSlotStatus.IDLE, 0.24f, 0.72f),
+            CafeSlot(3, null, CafeSlotStatus.EMPTY, 0.76f, 0.72f)
+        )
+        val vm = createViewModel(FakeCafeRepository(slots, listOf(mochi, matcha)), FakeEconomyRepository())
+        val collectJob = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        assertEquals(listOf(CatPose.WASH_LIE, CatPose.MEOW_LIE), CatCatalog.lieTapReactions)
+        repeat(20) {
+            vm.onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber = 1))
+            vm.onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber = 2))
+            runCurrent()
+            val sitReaction = vm.uiState.value.activePetReactions[1]
+            val lieReaction = vm.uiState.value.activePetReactions[2]
+            assertNotNull(sitReaction)
+            assertNotNull(lieReaction)
+            assertTrue(sitReaction!!.pose in CatCatalog.sitTapReactions)
+            assertTrue(lieReaction!!.pose in CatCatalog.lieTapReactions)
+        }
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `expired active timer pill sets expired flag and stops at 00 00`() = runTest {
+        val timerFlow = MutableStateFlow(
+            CafeTimerSnapshot(
+                timerStatus = "RUNNING",
+                sessionMode = "FOCUS",
+                endEpochMs = 90_000L
+            )
+        )
+        val vm = createViewModel(
+            fakeCafeRepo = FakeCafeRepository(initialHealthyMochiSlots()),
+            fakeEconomyRepo = FakeEconomyRepository(),
+            nowEpochMs = 100_000L,
+            timerFlow = timerFlow
+        )
+        val collectJob = launch { vm.uiState.collect { } }
+        runCurrent()
+
+        val pill = vm.uiState.value.activeTimerPill
+        assertNotNull(pill)
+        assertTrue(pill!!.isExpiredPendingClaim)
+        assertEquals("00:00", pill.formattedRemaining)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `debug economy controls are gated by isDebugMode and label resets on consume`() = runTest {
+        val holder = DebugGachaOverrideHolder()
+        val economyRepo = FakeEconomyRepository(initialBalance = 150)
+
+        val releaseVm = CafeViewModel(
+            cafeRepository = FakeCafeRepository(initialHealthyMochiSlots()),
+            economyRepository = economyRepo,
+            debugGachaOverrideHolder = holder,
+            completedFocusDatesFlow = MutableStateFlow(emptyList()),
+            clockProvider = object : ClockProvider { override fun nowEpochMs(): Long = 100_000L },
+            todayLocalDateProvider = { "2026-12-17" },
+            isDebugMode = false
+        )
+        val releaseJob = launch { releaseVm.uiState.collect { } }
+        runCurrent()
+
+        releaseVm.onEvent(CafeUiEvent.OnDebugGrantCoins)
+        releaseVm.onEvent(
+            CafeUiEvent.OnDebugSetForcedGacha(
+                override = ForcedGachaOverride(rollCat = true, forcedCatId = 3),
+                label = "Yuzu"
+            )
+        )
+        runCurrent()
+        assertEquals(150, releaseVm.uiState.value.walletBalance)
+        assertNull(holder.peekOverride())
+        assertEquals("Auto", releaseVm.uiState.value.forcedGachaLabel)
+        releaseJob.cancel()
+
+        val debugVm = CafeViewModel(
+            cafeRepository = FakeCafeRepository(initialHealthyMochiSlots()),
+            economyRepository = economyRepo,
+            debugGachaOverrideHolder = holder,
+            completedFocusDatesFlow = MutableStateFlow(emptyList()),
+            clockProvider = object : ClockProvider { override fun nowEpochMs(): Long = 100_000L },
+            todayLocalDateProvider = { "2026-12-17" },
+            isDebugMode = true
+        )
+        val debugJob = launch { debugVm.uiState.collect { } }
+        runCurrent()
+
+        debugVm.onEvent(CafeUiEvent.OnDebugGrantCoins)
+        debugVm.onEvent(
+            CafeUiEvent.OnDebugSetForcedGacha(
+                override = ForcedGachaOverride(rollCat = true, forcedCatId = 3),
+                label = "Yuzu"
+            )
+        )
+        runCurrent()
+        assertEquals(650, debugVm.uiState.value.walletBalance)
+        assertEquals("Yuzu", debugVm.uiState.value.forcedGachaLabel)
+
+        holder.consumeOverride()
+        runCurrent()
+        assertEquals("Auto", debugVm.uiState.value.forcedGachaLabel)
+        debugJob.cancel()
     }
 
     @Test

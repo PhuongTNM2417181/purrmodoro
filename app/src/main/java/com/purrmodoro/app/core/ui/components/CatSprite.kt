@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -19,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -40,15 +41,16 @@ fun CatSprite(
     isSick: Boolean = false,
     showSickOverlay: Boolean = isSick,
     overlayKey: SpriteKey? = null,
-    contentDescription: String? = null
+    contentDescription: String? = null,
+    animationRestartKey: Any? = Unit
 ) {
     val colors = PurrmodoroTheme.colors
     val spriteSheet = SpriteMapper.rememberCachedImageBitmap(SpriteMapper.drawableRes(spec.spriteKey))
     val safeFrameCount = spec.frameCount.coerceAtLeast(1)
     val frameDelayMs = (1000L / spec.fps.coerceAtLeast(1)).coerceAtLeast(16L)
 
-    var frameIndex by remember(spec.spriteKey, safeFrameCount) { mutableIntStateOf(0) }
-    LaunchedEffect(spec.spriteKey, safeFrameCount, frameDelayMs) {
+    var frameIndex by remember(spec.spriteKey, safeFrameCount, animationRestartKey) { mutableIntStateOf(0) }
+    LaunchedEffect(spec.spriteKey, safeFrameCount, frameDelayMs, animationRestartKey) {
         frameIndex = 0
         if (safeFrameCount > 1) {
             while (true) {
@@ -69,8 +71,16 @@ fun CatSprite(
         }
     }
 
+    val boxModifier = if (contentDescription != null) {
+        modifier
+            .size(size)
+            .semantics { this.semanticsContentDescription = contentDescription }
+    } else {
+        modifier.size(size)
+    }
+
     Box(
-        modifier = modifier.size(size),
+        modifier = boxModifier,
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -104,6 +114,7 @@ fun CatSprite(
             AnimatedOverlaySprite(
                 overlayKey = overlayKey,
                 loop = overlayKey != SpriteKey.OVERLAY_PET_HEARTS,
+                restartKey = animationRestartKey,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -114,15 +125,16 @@ fun CatSprite(
 fun AnimatedOverlaySprite(
     overlayKey: SpriteKey,
     modifier: Modifier = Modifier,
-    loop: Boolean = true
+    loop: Boolean = true,
+    restartKey: Any? = Unit
 ) {
     val spec = CatCatalog.overlayAnimationFor(overlayKey)
     val bitmap = SpriteMapper.rememberCachedImageBitmap(SpriteMapper.drawableRes(overlayKey))
     val safeFrameCount = spec.frameCount.coerceAtLeast(1)
     val frameDelayMs = (1000L / spec.fps.coerceAtLeast(1)).coerceAtLeast(16L)
 
-    var frameIndex by remember(overlayKey, safeFrameCount, loop) { mutableIntStateOf(0) }
-    LaunchedEffect(overlayKey, safeFrameCount, frameDelayMs, loop) {
+    var frameIndex by remember(overlayKey, safeFrameCount, loop, restartKey) { mutableIntStateOf(0) }
+    LaunchedEffect(overlayKey, safeFrameCount, frameDelayMs, loop, restartKey) {
         frameIndex = 0
         if (safeFrameCount > 1) {
             if (loop) {

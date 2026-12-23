@@ -45,6 +45,9 @@ class TasksViewModel(
     private data class LocalUiOverrides(
         val selectedStatusFilter: TaskFilter = TaskFilter.ALL,
         val selectedTagId: Long? = null,
+        val selectedTaskIds: Set<Long> = emptySet(),
+        val isBatchTagDialogOpen: Boolean = false,
+        val isBatchDeleteDialogOpen: Boolean = false,
         val pendingDeleteTask: TaskItem? = null,
         val pendingDeleteTag: Tag? = null,
         val snackbarMessage: TasksSnackbarMessage? = null
@@ -58,6 +61,7 @@ class TasksViewModel(
     private val nowEpochMsFlow = MutableStateFlow(clockProvider.nowEpochMs())
     private val _effects = MutableSharedFlow<TasksUiEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<TasksUiEffect> = _effects.asSharedFlow()
+    private val togglingTaskIds = mutableSetOf<Long>()
 
     private val dailyBonusCountFlow: Flow<Int> = nowEpochMsFlow
         .map { localDateResolver.toLocalDateString(it) }
@@ -109,6 +113,9 @@ class TasksViewModel(
             )
         }
 
+        val visibleIds = cardModels.map { it.task.taskId }.toSet()
+        val effectiveSelectedTaskIds = overrides.selectedTaskIds.intersect(visibleIds)
+
         TasksUiState(
             tasks = cardModels,
             hasAnyTasksInDatabase = snapshot.tasks.isNotEmpty(),
@@ -118,6 +125,9 @@ class TasksViewModel(
             dailyBonusCount = snapshot.dailyBonusCount,
             dailyBonusCap = EconomyConfig.TASK_DAILY_BONUS_CAP,
             activeTimerLink = snapshot.activeTimerLink,
+            selectedTaskIds = effectiveSelectedTaskIds,
+            isBatchTagDialogOpen = overrides.isBatchTagDialogOpen && effectiveSelectedTaskIds.isNotEmpty(),
+            isBatchDeleteDialogOpen = overrides.isBatchDeleteDialogOpen && effectiveSelectedTaskIds.isNotEmpty(),
             pendingDeleteTask = overrides.pendingDeleteTask,
             pendingDeleteTag = overrides.pendingDeleteTag,
             snackbarMessage = overrides.snackbarMessage
@@ -190,6 +200,7 @@ class TasksViewModel(
             is TasksUiEvent.RequestDeleteTask -> {
                 val activeLink = uiState.value.activeTimerLink
                 if (activeLink.isTimerActive && activeLink.linkedTaskId == event.task.taskId) {
+                    _taskEditorState.value = null
                     localOverrides.update {
                         it.copy(snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer)
                     }
@@ -243,12 +254,144 @@ class TasksViewModel(
                 localOverrides.update { it.copy(pendingDeleteTag = null) }
             }
 
+            is TasksUiEvent.ToggleTaskSelection -> handleToggleTaskSelection(event.taskId)
+
+            TasksUiEvent.SelectAllVisibleTasks -> handleSelectAllVisibleTasks()
+
+            TasksUiEvent.ClearTaskSelection -> {
+                localOverrides.update {
+                    it.copy(
+                        selectedTaskIds = emptySet(),
+                        isBatchTagDialogOpen = false,
+                        isBatchDeleteDialogOpen = false
+                    )
+                }
+            }
+
+            TasksUiEvent.OpenBatchTagDialog -> {
+                if (uiState.value.selectedTaskIds.isNotEmpty()) {
+                    localOverrides.update { it.copy(isBatchTagDialogOpen = true) }
+                }
+            }
+
+            TasksUiEvent.DismissBatchTagDialog -> {
+                localOverrides.update { it.copy(isBatchTagDialogOpen = false) }
+            }
+
+            is TasksUiEvent.ApplyBatchTag -> handleApplyBatchTag(event.tagId)
+
+            TasksUiEvent.RequestBatchDelete -> handleRequestBatchDelete()
+
+            TasksUiEvent.DismissBatchDelete -> {
+                localOverrides.update { it.copy(isBatchDeleteDialogOpen = false) }
+            }
+
+            TasksUiEvent.ConfirmBatchDelete -> handleConfirmBatchDelete()
+
             TasksUiEvent.RefreshClock -> {
                 nowEpochMsFlow.value = clockProvider.nowEpochMs()
             }
 
             TasksUiEvent.DismissSnackbar -> {
                 localOverrides.update { it.copy(snackbarMessage = null) }
+            }
+        }
+    }
+
+    private fun handleToggleTaskSelection(taskId: Long) {
+        val visibleIds = uiState.value.tasks.map { it.task.taskId }.toSet()
+        if (taskId !in visibleIds) return
+        localOverrides.update { current ->
+            val currentVisibleSelection = current.selectedTaskIds.intersect(visibleIds)
+            val updated = if (taskId in currentVisibleSelection) {
+                currentVisibleSelection - taskId
+            } else {
+                currentVisibleSelection + taskId
+            }
+            current.copy(
+                selectedTaskIds = updated,
+                isBatchTagDialogOpen = if (updated.isEmpty()) false else current.isBatchTagDialogOpen,
+                isBatchDeleteDialogOpen = if (updated.isEmpty()) false else current.isBatchDeleteDialogOpen
+            )
+        }
+    }
+
+    private fun handleSelectAllVisibleTasks() {
+        val visibleIds = uiState.value.tasks.map { it.task.taskId }.toSet()
+        if (visibleIds.isEmpty()) return
+        localOverrides.update { current ->
+            val currentVisibleSelection = current.selectedTaskIds.intersect(visibleIds)
+            val updated = if (currentVisibleSelection.size == visibleIds.size) {
+                emptySet()
+            } else {
+                visibleIds
+            }
+            current.copy(selectedTaskIds = updated)
+        }
+    }
+
+    private fun handleApplyBatchTag(tagId: Long?) {
+        val targetIds = uiState.value.selectedTaskIds
+        if (targetIds.isEmpty()) return
+        val tagName = tagId?.let { id -> uiState.value.tags.firstOrNull { it.tagId == id }?.name }
+        viewModelScope.launch {
+            val updatedCount = taskRepository.updateTasksTag(targetIds, tagId)
+            localOverrides.update {
+                it.copy(
+                    selectedTaskIds = emptySet(),
+                    isBatchTagDialogOpen = false,
+                    snackbarMessage = if (updatedCount > 0) {
+                        TasksSnackbarMessage.BatchTagUpdated(updatedCount, tagName)
+                    } else {
+                        it.snackbarMessage
+                    }
+                )
+            }
+        }
+    }
+
+    private fun handleRequestBatchDelete() {
+        val state = uiState.value
+        if (state.selectedTaskIds.isEmpty()) return
+        val activeId = if (state.activeTimerLink.isTimerActive) state.activeTimerLink.linkedTaskId else null
+        if (state.selectedTaskIds.size == 1 && activeId != null && activeId in state.selectedTaskIds) {
+            localOverrides.update {
+                it.copy(
+                    selectedTaskIds = emptySet(),
+                    isBatchDeleteDialogOpen = false,
+                    snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer
+                )
+            }
+        } else {
+            localOverrides.update { it.copy(isBatchDeleteDialogOpen = true) }
+        }
+    }
+
+    private fun handleConfirmBatchDelete() {
+        val targetIds = uiState.value.selectedTaskIds
+        if (targetIds.isEmpty()) {
+            localOverrides.update { it.copy(isBatchDeleteDialogOpen = false) }
+            return
+        }
+        viewModelScope.launch {
+            val result = taskRepository.deleteTasksBatch(targetIds)
+            nowEpochMsFlow.value = clockProvider.nowEpochMs()
+            val message = when {
+                result.deletedCount == 0 && result.skippedActiveTaskId != null ->
+                    TasksSnackbarMessage.BlockedByActiveTimer
+                result.deletedCount > 0 ->
+                    TasksSnackbarMessage.BatchDeleted(
+                        deletedCount = result.deletedCount,
+                        skippedActive = result.skippedActiveTaskId != null
+                    )
+                else -> null
+            }
+            localOverrides.update {
+                it.copy(
+                    selectedTaskIds = emptySet(),
+                    isBatchDeleteDialogOpen = false,
+                    snackbarMessage = message ?: it.snackbarMessage
+                )
             }
         }
     }
@@ -262,26 +405,33 @@ class TasksViewModel(
             return
         }
 
+        if (!togglingTaskIds.add(taskId)) {
+            return
+        }
         viewModelScope.launch {
-            val result = taskRepository.toggleTaskCompletion(taskId)
-            nowEpochMsFlow.value = clockProvider.nowEpochMs()
+            try {
+                val result = taskRepository.toggleTaskCompletion(taskId)
+                nowEpochMsFlow.value = clockProvider.nowEpochMs()
 
-            result.onSuccess { completion ->
-                val message = when {
-                    completion.coinsAwarded > 0 -> TasksSnackbarMessage.BonusAwarded
-                    completion.ineligibilityReason != null ->
-                        TasksSnackbarMessage.CompletedWithoutBonus(completion.ineligibilityReason)
-                    else -> null
-                }
-                if (message != null) {
-                    localOverrides.update { it.copy(snackbarMessage = message) }
-                }
-            }.onFailure { throwable ->
-                if (throwable is TaskBlockedByActiveTimerException) {
-                    localOverrides.update {
-                        it.copy(snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer)
+                result.onSuccess { completion ->
+                    val message = when {
+                        completion.coinsAwarded > 0 -> TasksSnackbarMessage.BonusAwarded
+                        completion.ineligibilityReason != null ->
+                            TasksSnackbarMessage.CompletedWithoutBonus(completion.ineligibilityReason)
+                        else -> null
+                    }
+                    if (message != null) {
+                        localOverrides.update { it.copy(snackbarMessage = message) }
+                    }
+                }.onFailure { throwable ->
+                    if (throwable is TaskBlockedByActiveTimerException) {
+                        localOverrides.update {
+                            it.copy(snackbarMessage = TasksSnackbarMessage.BlockedByActiveTimer)
+                        }
                     }
                 }
+            } finally {
+                togglingTaskIds.remove(taskId)
             }
         }
     }
@@ -296,9 +446,8 @@ class TasksViewModel(
                 _effects.tryEmit(TasksUiEffect.NavigateToActiveFocus)
             }
             else -> {
-                localOverrides.update {
-                    it.copy(snackbarMessage = TasksSnackbarMessage.AnotherTimerRunning)
-                }
+                // Per 002-pomodoro-timer spec: navigate to FocusSession preserving active session and showing notice.
+                _effects.tryEmit(TasksUiEffect.NavigateToFocusTask(taskId))
             }
         }
     }
@@ -358,6 +507,7 @@ class TasksViewModel(
             nowEpochMsFlow.value = clockProvider.nowEpochMs()
             when (result) {
                 is TaskMutationResult.BlockedByActiveTimer -> {
+                    _taskEditorState.value = null
                     localOverrides.update {
                         it.copy(
                             pendingDeleteTask = null,

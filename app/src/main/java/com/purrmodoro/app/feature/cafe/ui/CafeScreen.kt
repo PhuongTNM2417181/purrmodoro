@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,7 +80,6 @@ import com.purrmodoro.app.domain.model.CatPose
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.OwnedCat
 import com.purrmodoro.app.domain.model.SpriteKey
-import com.purrmodoro.app.domain.model.StoreItemType
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeActiveTimerPill
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiEvent
 import com.purrmodoro.app.feature.cafe.viewmodel.CafeUiState
@@ -171,8 +169,14 @@ fun CafeScreen(
             slots = displaySlots,
             activePetReactions = uiState.activePetReactions,
             onTapCatInSlot = { slotNumber ->
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber))
+                val tappedSlot = displaySlots.firstOrNull { it.slotNumber == slotNumber }
+                val isSleepingHealthy = tappedSlot != null &&
+                    tappedSlot.status == CafeSlotStatus.SLEEP &&
+                    tappedSlot.ownedCat?.healthStatus != CatHealthStatus.SICK
+                if (!isSleepingHealthy) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onEvent(CafeUiEvent.OnTapCatInSlot(slotNumber))
+                }
             },
             onTapEmptySlot = { slotNumber ->
                 onEvent(CafeUiEvent.OnTapEmptySlot(slotNumber))
@@ -262,23 +266,6 @@ fun CafeScreen(
             uiState = uiState,
             onEvent = onEvent,
             onDismiss = { onEvent(CafeUiEvent.OnDismissHealthModal) }
-        )
-    }
-
-    val curePromptCat = uiState.promptCureForCatId?.let { targetId ->
-        uiState.ownedCats.firstOrNull { it.ownedCatId == targetId }
-    }
-    if (curePromptCat != null) {
-        val catFoodCount = uiState.storeInventory
-            .firstOrNull { it.type == StoreItemType.CAT_FOOD }
-            ?.ownedQuantity
-            ?: 0
-        SickCatCurePromptDialog(
-            cat = curePromptCat,
-            catFoodCount = catFoodCount,
-            onCure = { onEvent(CafeUiEvent.OnCureOrHealCat(curePromptCat.ownedCatId)) },
-            onOpenShop = { onEvent(CafeUiEvent.OnOpenShopDrawer) },
-            onDismiss = { onEvent(CafeUiEvent.OnDismissCurePrompt) }
         )
     }
 }
@@ -452,7 +439,8 @@ private fun OccupiedCafeSlotNode(
                 isSick = isSick,
                 showSickOverlay = isSick,
                 overlayKey = spriteOverlayKey,
-                contentDescription = cat.species.name
+                contentDescription = cat.species.name,
+                animationRestartKey = petReaction?.triggeredAtToken
             )
         }
 
@@ -658,11 +646,14 @@ private fun CafeBottomFocusCta(
         "FOCUS NOW" to PurrButtonVariant.Primary
     } else {
         val text = when {
+            activeTimerPill.isExpiredPendingClaim && activeTimerPill.isBreak -> "BREAK DONE · 00:00"
+            activeTimerPill.isExpiredPendingClaim -> "CLAIM · 00:00"
             !activeTimerPill.isRunning -> "PAUSED · ${activeTimerPill.formattedRemaining}"
             activeTimerPill.isBreak -> "BREAK · ${activeTimerPill.formattedRemaining}"
             else -> "FOCUSING · ${activeTimerPill.formattedRemaining}"
         }
         val buttonVariant = when {
+            activeTimerPill.isExpiredPendingClaim -> PurrButtonVariant.Accent
             !activeTimerPill.isRunning -> PurrButtonVariant.Outline
             activeTimerPill.isBreak -> PurrButtonVariant.Secondary
             else -> PurrButtonVariant.Primary
@@ -683,56 +674,6 @@ private fun CafeBottomFocusCta(
             maxLines = 1
         )
     }
-}
-
-@Composable
-private fun SickCatCurePromptDialog(
-    cat: OwnedCat,
-    catFoodCount: Int,
-    onCure: () -> Unit,
-    onOpenShop: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = PurrmodoroTheme.colors
-    val typography = PurrmodoroTheme.typography
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        title = {
-            Text(
-                text = "${cat.species.name} is SICK!",
-                style = typography.titleCard,
-                color = colors.errorSick
-            )
-        },
-        text = {
-            Text(
-                text = "${cat.species.name} is at 0 HP and locked in its Cafe slot. Cure with 1 Cat Food to restore 100 HP.",
-                style = typography.bodyRegular,
-                color = colors.textPrimary
-            )
-        },
-        confirmButton = {
-            if (catFoodCount > 0) {
-                PurrButton(onClick = onCure, variant = PurrButtonVariant.Secondary) {
-                    Text(text = "Cure (1 Food)", style = typography.labelBadge)
-                }
-            } else {
-                PurrButton(onClick = onOpenShop, variant = PurrButtonVariant.Primary) {
-                    Text(
-                        text = "Buy Cat Food (${EconomyConfig.PRICE_CAT_FOOD}c)",
-                        style = typography.labelBadge
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            PurrButton(onClick = onDismiss, variant = PurrButtonVariant.Outline) {
-                Text(text = "Later", style = typography.labelBadge)
-            }
-        }
-    )
 }
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 760)

@@ -43,16 +43,24 @@ data class TasksUiState(
     val dailyBonusCount: Int = 0,
     val dailyBonusCap: Int = EconomyConfig.TASK_DAILY_BONUS_CAP,
     val activeTimerLink: ActiveTimerLinkState = ActiveTimerLinkState(false, null),
+    val selectedTaskIds: Set<Long> = emptySet(),
+    val isBatchTagDialogOpen: Boolean = false,
+    val isBatchDeleteDialogOpen: Boolean = false,
     val pendingDeleteTask: TaskItem? = null,
     val pendingDeleteTag: Tag? = null,
     val snackbarMessage: TasksSnackbarMessage? = null
-)
+) {
+    val isSelectionMode: Boolean
+        get() = selectedTaskIds.isNotEmpty()
+}
 
 sealed interface TasksSnackbarMessage {
     data object BonusAwarded : TasksSnackbarMessage
     data class CompletedWithoutBonus(val reason: TaskBonusIneligibilityReason) : TasksSnackbarMessage
     data object BlockedByActiveTimer : TasksSnackbarMessage
     data object AnotherTimerRunning : TasksSnackbarMessage
+    data class BatchTagUpdated(val count: Int, val tagName: String?) : TasksSnackbarMessage
+    data class BatchDeleted(val deletedCount: Int, val skippedActive: Boolean) : TasksSnackbarMessage
 }
 
 sealed interface TasksUiEffect {

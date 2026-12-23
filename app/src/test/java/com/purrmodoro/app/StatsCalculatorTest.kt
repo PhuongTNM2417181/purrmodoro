@@ -5,6 +5,7 @@ import com.purrmodoro.app.domain.model.FocusSessionRecord
 import com.purrmodoro.app.feature.stats.domain.DailyFocusBucket
 import com.purrmodoro.app.feature.stats.domain.StatsCalculator
 import com.purrmodoro.app.feature.stats.domain.StatsRange
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -412,5 +413,48 @@ class StatsCalculatorTest {
         assertEquals("Dec 13: 100m (3 sessions)", calc.formatTooltip(sunday, StatsRange.MONTH_30D))
         assertEquals("Dec 17: 25m (1 session)", calc.formatTooltip(singleSession, StatsRange.MONTH_30D))
         assertEquals("Dec 14: 0m (0 sessions)", calc.formatTooltip(zeroSession, StatsRange.MONTH_30D))
+    }
+
+    @Test
+    fun `StatsCalculator resolves dynamic timeZoneProvider changes at runtime`() {
+        var currentZone: TimeZone = TimeZone.UTC
+        // 2026-12-17T20:00:00Z -> Dec 17 in UTC, Dec 18 in Asia/Ho_Chi_Minh (UTC+7)
+        val clock = object : ClockProvider {
+            override fun nowEpochMs(): Long = Instant.parse("2026-12-17T20:00:00Z").toEpochMilliseconds()
+        }
+        val calc = StatsCalculator(
+            clockProvider = clock,
+            timeZoneProvider = { currentZone }
+        )
+
+        assertEquals(LocalDate.parse("2026-12-17"), calc.todayLocalDate())
+        currentZone = TimeZone.of("Asia/Ho_Chi_Minh")
+        assertEquals(LocalDate.parse("2026-12-18"), calc.todayLocalDate())
+    }
+
+    @Test
+    fun `buildRecentSessions prefers live task title, falls back to taskTitleSnapshot, then Free Focus`() {
+        val calc = calculatorAt("2026-12-17")
+        val sessions = listOf(
+            session(1, "2026-12-17", taskId = 10L, startTimeEpochMs = 3_000L).copy(
+                taskTitleSnapshot = "Old Name"
+            ),
+            session(2, "2026-12-17", taskId = null, startTimeEpochMs = 2_000L).copy(
+                taskTitleSnapshot = "Deleted Task Name"
+            ),
+            session(3, "2026-12-17", taskId = null, startTimeEpochMs = 1_000L).copy(
+                taskTitleSnapshot = null
+            )
+        )
+
+        val recent = calc.buildRecentSessions(
+            sessions = sessions,
+            taskTitles = mapOf(10L to "Renamed Task")
+        )
+
+        assertEquals(
+            listOf("Renamed Task", "Deleted Task Name", StatsCalculator.FREE_FOCUS_LABEL),
+            recent.map { it.taskTitle }
+        )
     }
 }

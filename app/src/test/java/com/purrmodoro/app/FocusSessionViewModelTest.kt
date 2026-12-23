@@ -23,6 +23,7 @@ import com.purrmodoro.app.domain.repository.CafeMutationResult
 import com.purrmodoro.app.domain.repository.CafeRepository
 import com.purrmodoro.app.domain.repository.EconomyMutationResult
 import com.purrmodoro.app.domain.repository.EconomyRepository
+import com.purrmodoro.app.feature.pomodoro.domain.CompletedFocusSettlementResult
 import com.purrmodoro.app.feature.pomodoro.domain.FocusSessionRecord
 import com.purrmodoro.app.feature.pomodoro.domain.FocusTaskSummary
 import com.purrmodoro.app.feature.pomodoro.domain.GachaOutcome
@@ -205,9 +206,13 @@ class FocusSessionViewModelTest {
             inventoryFlow.value.first { it.type == type }.ownedQuantity
     }
 
-    private class FakePomodoroRepo(tasks: List<FocusTaskSummary> = emptyList()) : PomodoroRepository {
+    private class FakePomodoroRepo(
+        tasks: List<FocusTaskSummary> = emptyList()
+    ) : PomodoroRepository {
         private val tasksFlow = MutableStateFlow(tasks.associateBy { it.taskId })
         val recordedSessions = mutableListOf<FocusSessionRecord>()
+        var economyRepoRef: FakeEconomyRepo? = null
+        var cafeRepoRef: FakeCafeRepo? = null
 
         override fun observeTaskSummary(taskId: Long): Flow<FocusTaskSummary?> =
             tasksFlow.map { it[taskId] }
@@ -246,6 +251,40 @@ class FocusSessionViewModelTest {
                 .filter { it.mode == SessionMode.FOCUS && it.outcomeStatus == SessionOutcomeStatus.COMPLETED }
                 .map { it.localDate }
         }
+
+        override suspend fun settleCompletedFocusSession(
+            record: FocusSessionRecord,
+            unlockCatId: Int?,
+            unlockedTimeEpochMs: Long,
+            coinsToCredit: Int,
+            linkedTaskId: Long?,
+            focusedMinutesToAdd: Int
+        ): CompletedFocusSettlementResult {
+            if (hasCompletedSessionForStartTime(record.mode, record.startTimeEpochMs)) {
+                return CompletedFocusSettlementResult(alreadySettled = true, unlockedNewCat = false)
+            }
+            recordSession(record)
+            val unlocked = if (unlockCatId != null) {
+                cafeRepoRef?.unlockCatIfAbsent(unlockCatId, unlockedTimeEpochMs) ?: false
+            } else {
+                false
+            }
+            if (coinsToCredit > 0) {
+                economyRepoRef?.creditFocusCoins(coinsToCredit)
+            }
+            if (linkedTaskId != null && focusedMinutesToAdd > 0) {
+                addTaskFocusedMinutes(linkedTaskId, focusedMinutesToAdd)
+            }
+            return CompletedFocusSettlementResult(alreadySettled = false, unlockedNewCat = unlocked)
+        }
+
+        override suspend fun settleCompletedBreakSession(record: FocusSessionRecord): Boolean {
+            if (hasCompletedSessionForStartTime(record.mode, record.startTimeEpochMs)) {
+                return false
+            }
+            recordSession(record)
+            return true
+        }
     }
 
     private fun healthyCat(id: Long = 1L, hp: Int = 100): OwnedCat = OwnedCat(
@@ -282,6 +321,8 @@ class FocusSessionViewModelTest {
         isDebugMode: Boolean = false
     ): FocusSessionViewModel {
         val stateMachine = TimerStateMachine(clock)
+        pomodoroRepo.economyRepoRef = economyRepo
+        pomodoroRepo.cafeRepoRef = cafeRepo
         val manager = TimerSessionManager(stateMachine, store, FakeBackgroundDriver())
         return FocusSessionViewModel(
             timerSessionManager = manager,
@@ -493,7 +534,8 @@ class FocusSessionViewModelTest {
             cafeRepo = cafeRepo,
             economyRepo = economyRepo,
             pomodoroRepo = pomodoroRepo,
-            debugGachaOverrideHolder = overrideHolder
+            debugGachaOverrideHolder = overrideHolder,
+            isDebugMode = true
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         runCurrent()
@@ -519,6 +561,7 @@ class FocusSessionViewModelTest {
         assertEquals(25, recorded.fishCoinsEarned)
         assertEquals(2, recorded.catId)
         assertEquals(10L, recorded.taskId)
+        assertEquals("Study Kotlin", recorded.taskTitleSnapshot)
 
         val modal = vm.uiState.value.completionModal
         assertNotNull(modal)
@@ -553,7 +596,8 @@ class FocusSessionViewModelTest {
             cafeRepo = cafeRepo,
             economyRepo = economyRepo,
             pomodoroRepo = pomodoroRepo,
-            debugGachaOverrideHolder = overrideHolder
+            debugGachaOverrideHolder = overrideHolder,
+            isDebugMode = true
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         runCurrent()
@@ -593,7 +637,8 @@ class FocusSessionViewModelTest {
             cafeRepo = cafeRepo,
             economyRepo = economyRepo,
             pomodoroRepo = pomodoroRepo,
-            debugGachaOverrideHolder = overrideHolder
+            debugGachaOverrideHolder = overrideHolder,
+            isDebugMode = true
         )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         runCurrent()
@@ -845,5 +890,61 @@ class FocusSessionViewModelTest {
         assertTrue(vm.uiState.value.isExpiredPendingClaim)
         assertEquals(0L, vm.uiState.value.remainingMs)
         assertEquals("00:00", vm.uiState.value.formattedRemaining)
+    }
+
+    @Test
+    fun pauseAndGiveUpAreBlockedWhenSessionIsExpiredPendingClaim() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 2_000_000L)
+        val store = FakeTimerStateStore(
+            TimerPersistedState(
+                timerStatus = TimerStatus.RUNNING.name,
+                sessionMode = SessionMode.FOCUS.name,
+                endEpochMs = 1_900_000L,
+                plannedDurationSec = 25 * 60,
+                startedEpochMs = 400_000L,
+                selectedCompanionCatId = 1L
+            )
+        )
+        val cafeRepo = FakeCafeRepo(listOf(healthyCat(hp = 100)))
+        val vm = createViewModel(clock = clock, store = store, cafeRepo = cafeRepo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnPause)
+        runCurrent()
+        assertEquals(TimerStatus.RUNNING, vm.uiState.value.timerStatus)
+        assertTrue(vm.uiState.value.isExpiredPendingClaim)
+
+        vm.onEvent(FocusSessionEvent.OnConfirmGiveUp)
+        runCurrent()
+        assertEquals(100, cafeRepo.catsFlow.value.first().healthPoint)
+        assertTrue(vm.uiState.value.isExpiredPendingClaim)
+    }
+
+    @Test
+    fun debugGachaOverrideIsIgnoredInReleaseMode() = runTest(testDispatcher) {
+        val clock = FakeClock(now = 1_000_000L)
+        val overrideHolder = DebugGachaOverrideHolder().apply {
+            setOverride(ForcedGachaOverride(rollCat = true, forcedCatId = 3))
+        }
+        val cafeRepo = FakeCafeRepo(listOf(healthyCat()))
+        val vm = createViewModel(
+            clock = clock,
+            cafeRepo = cafeRepo,
+            gachaEngine = GachaEngine(random = Random(42)),
+            debugGachaOverrideHolder = overrideHolder,
+            isDebugMode = false
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.onEvent(FocusSessionEvent.OnStart)
+        runCurrent()
+        clock.now += 25 * 60_000L
+        advanceTimeBy(600L)
+        runCurrent()
+
+        // Release mode must not consume the debug override.
+        assertNotNull(overrideHolder.peekOverride())
     }
 }

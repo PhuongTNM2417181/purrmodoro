@@ -34,6 +34,7 @@ class RoomStatsRepository(
         startTimeEpochMs = startTime,
         endTimeEpochMs = endTime,
         localDate = localDate,
-        fishCoinsEarned = fishCoinsEarned
+        fishCoinsEarned = fishCoinsEarned,
+        taskTitleSnapshot = taskTitleSnapshot
     )
 }

@@ -36,7 +36,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -206,6 +208,7 @@ fun PurrmodoroNavShell(
         bottomBar = {
             HandheldRetroDock(
                 selectedTab = selectedTab,
+                allowReselectSelectedTab = isOnFocusSession,
                 onSelectTab = { target ->
                     if (isOnFocusSession && target == PurrmodoroRoute.Cafe) {
                         navigateToCafe()
@@ -267,7 +270,9 @@ fun PurrmodoroNavShell(
                     PurrmodoroTopBarScreen(
                         title = "Stats",
                         coinBalance = coinBalance,
-                        onCoinClick = onCoinClick
+                        onCoinClick = onCoinClick,
+                        showDivider = false,
+                        useSeamlessBackground = true
                     ) {
                         statsContent { navigateToFocusSession(null) }
                     }
@@ -295,6 +300,10 @@ fun PurrmodoroNavShell(
                 }
             }
 
+            var lastActiveBanner by remember { mutableStateOf<ActiveTimerBannerState?>(null) }
+            if (activeTimerBanner != null) {
+                lastActiveBanner = activeTimerBanner
+            }
             AnimatedVisibility(
                 visible = activeTimerBanner != null && isOnStats,
                 enter = fadeIn(animationSpec = tween(durationMillis = 150)),
@@ -307,9 +316,9 @@ fun PurrmodoroNavShell(
                         bottom = innerPadding.calculateBottomPadding() + 8.dp
                     )
             ) {
-                if (activeTimerBanner != null) {
+                lastActiveBanner?.let { banner ->
                     MiniTimerBar(
-                        banner = activeTimerBanner,
+                        banner = banner,
                         onClick = { navigateToFocusSession(null) }
                     )
                 }
@@ -325,6 +334,8 @@ private fun PurrmodoroTopBarScreen(
     coinBalance: Int,
     onCoinClick: (() -> Unit)?,
     onBackClick: (() -> Unit)? = null,
+    showDivider: Boolean = true,
+    useSeamlessBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colors = PurrmodoroTheme.colors
@@ -337,7 +348,7 @@ private fun PurrmodoroTopBarScreen(
     ) {
         TopAppBar(
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = colors.surface,
+                containerColor = if (useSeamlessBackground) colors.background else colors.surface,
                 titleContentColor = colors.textPrimary,
                 navigationIconContentColor = colors.textPrimary
             ),
@@ -366,7 +377,9 @@ private fun PurrmodoroTopBarScreen(
                 )
             }
         )
-        HorizontalDivider(thickness = 1.5.dp, color = colors.border)
+        if (showDivider) {
+            HorizontalDivider(thickness = 1.5.dp, color = colors.border)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -540,7 +553,8 @@ internal fun MiniTimerBar(
 internal fun HandheldRetroDock(
     selectedTab: PurrmodoroRoute,
     onSelectTab: (PurrmodoroRoute) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    allowReselectSelectedTab: Boolean = false
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
@@ -608,7 +622,7 @@ internal fun HandheldRetroDock(
                             indication = null,
                             role = Role.Tab
                         ) {
-                            if (!isSelected) onSelectTab(route)
+                            if (!isSelected || allowReselectSelectedTab) onSelectTab(route)
                         }
                         .then(
                             if (isSelected) {

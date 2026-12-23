@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,21 +20,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.dp
+import com.purrmodoro.app.BuildConfig
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.SpriteMapper
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrCard
+import com.purrmodoro.app.domain.economy.ForcedGachaOverride
+import com.purrmodoro.app.domain.model.CatCatalog
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.SpriteKey
 import com.purrmodoro.app.domain.model.StoreItemType
 import com.purrmodoro.app.domain.model.StoreItemWithInventory
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ShopTabContent(
     walletBalance: Int,
     storeInventory: List<StoreItemWithInventory>,
-    onBuyItem: (Int) -> Unit
+    onBuyItem: (Int) -> Unit,
+    forcedGachaLabel: String = "Auto",
+    onDebugGrantCoins: () -> Unit = {},
+    onDebugSetForcedGacha: (ForcedGachaOverride?, String) -> Unit = { _, _ -> }
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
@@ -114,6 +123,65 @@ internal fun ShopTabContent(
             }
         }
     }
+
+    if (BuildConfig.DEBUG) {
+        Spacer(modifier = Modifier.height(6.dp))
+        PurrCard(
+            emphasized = true,
+            containerColor = colors.surfaceSubtle,
+            contentPadding = PaddingValues(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "DEBUG DEMO CONTROLS",
+                style = typography.labelBadge,
+                color = colors.errorSick
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            PurrButton(
+                onClick = onDebugGrantCoins,
+                variant = PurrButtonVariant.Accent,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "+${EconomyConfig.DEBUG_GRANT_COINS_AMOUNT} FISH COINS",
+                    style = typography.labelBadge
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Force next Gacha: $forcedGachaLabel",
+                style = typography.bodySmallBold,
+                color = colors.textPrimary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            val debugOptions = buildList {
+                add("Auto" to null)
+                CatCatalog.species.forEach { species ->
+                    add(species.name to ForcedGachaOverride(rollCat = true, forcedCatId = species.catId))
+                }
+                add("No Cat" to ForcedGachaOverride(rollCat = false, forcedCatId = null))
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                debugOptions.forEach { (label, override) ->
+                    PurrButton(
+                        onClick = { onDebugSetForcedGacha(override, label) },
+                        variant = if (forcedGachaLabel == label) {
+                            PurrButtonVariant.Primary
+                        } else {
+                            PurrButtonVariant.Outline
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(text = label, style = typography.labelBadge)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -125,11 +193,36 @@ internal fun BagTabContent(
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
 
-    val visibleItems = storeInventory.filter { item ->
-        item.type == StoreItemType.CAT_FOOD || item.ownedQuantity > 0
+    val ownedItems = storeInventory.filter { it.ownedQuantity > 0 }
+    if (ownedItems.isEmpty()) {
+        PurrCard(
+            contentPadding = PaddingValues(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "Your Bag is empty",
+                style = typography.titleCard,
+                color = colors.textPrimary
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Buy Cat Food or Bait in the Shop to stock up.",
+                style = typography.bodyRegular,
+                color = colors.textSecondary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            PurrButton(
+                onClick = onOpenShop,
+                variant = PurrButtonVariant.Outline,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(text = "Open Shop", style = typography.labelBadge)
+            }
+        }
+        return
     }
 
-    visibleItems.forEach { item ->
+    ownedItems.forEach { item ->
         val itemBitmap = SpriteMapper.rememberCachedImageBitmap(
             SpriteMapper.drawableRes(item.type.toSpriteKey())
         )
@@ -174,7 +267,7 @@ internal fun BagTabContent(
                         Text(
                             text = "Owned: ${item.ownedQuantity}",
                             style = typography.labelBadge,
-                            color = if (item.ownedQuantity > 0) colors.secondary else colors.textSecondary
+                            color = colors.secondary
                         )
                     }
                     Text(
@@ -189,25 +282,12 @@ internal fun BagTabContent(
 
             when (item.type) {
                 StoreItemType.CAT_FOOD -> {
-                    if (item.ownedQuantity > 0) {
-                        PurrButton(
-                            onClick = onUseCatFood,
-                            variant = PurrButtonVariant.Secondary,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(text = "Use Cat Food", style = typography.labelBadge)
-                        }
-                    } else {
-                        PurrButton(
-                            onClick = onOpenShop,
-                            variant = PurrButtonVariant.Outline,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "Buy in Shop (${EconomyConfig.PRICE_CAT_FOOD}c)",
-                                style = typography.labelBadge
-                            )
-                        }
+                    PurrButton(
+                        onClick = onUseCatFood,
+                        variant = PurrButtonVariant.Secondary,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = "Use Cat Food", style = typography.labelBadge)
                     }
                 }
 

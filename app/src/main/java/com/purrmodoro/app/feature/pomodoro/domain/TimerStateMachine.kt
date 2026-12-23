@@ -204,6 +204,9 @@ class TimerStateMachine(private val clockProvider: ClockProvider) {
         check(current.status == TimerStatus.RUNNING) {
             "Cannot pause timer when status is ${current.status}."
         }
+        check(!isExpiredPendingClaim(current)) {
+            "Cannot pause an expired timer pending claim."
+        }
         val endEpochMs = checkNotNull(current.endEpochMs) {
             "RUNNING timer must have non-null endEpochMs."
         }

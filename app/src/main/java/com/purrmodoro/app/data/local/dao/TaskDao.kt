@@ -16,6 +16,9 @@ interface TaskDao {
     @Query("SELECT * FROM Task WHERE task_id = :taskId")
     suspend fun getById(taskId: Long): TaskEntity?
 
+    @Query("SELECT * FROM Task WHERE task_id IN (:taskIds)")
+    suspend fun getByIds(taskIds: List<Long>): List<TaskEntity>
+
     @Query("SELECT * FROM Task WHERE task_id = :taskId")
     fun observeById(taskId: Long): Flow<TaskEntity?>
 
@@ -40,6 +43,12 @@ interface TaskDao {
     @Query("UPDATE Task SET total_focused_minutes = total_focused_minutes + :minutes WHERE task_id = :taskId")
     suspend fun addFocusedMinutes(taskId: Long, minutes: Int)
 
+    @Query("UPDATE Task SET tag_id = :tagId WHERE task_id IN (:taskIds)")
+    suspend fun updateTagForTasks(taskIds: List<Long>, tagId: Long?)
+
     @Query("DELETE FROM Task WHERE task_id = :taskId")
     suspend fun deleteById(taskId: Long)
+
+    @Query("DELETE FROM Task WHERE task_id IN (:taskIds)")
+    suspend fun deleteByIds(taskIds: List<Long>)
 }

@@ -23,7 +23,13 @@ data class FocusSessionRecord(
     val startTimeEpochMs: Long,
     val endTimeEpochMs: Long,
     val localDate: String,
-    val fishCoinsEarned: Int
+    val fishCoinsEarned: Int,
+    val taskTitleSnapshot: String? = null
+)
+
+data class CompletedFocusSettlementResult(
+    val alreadySettled: Boolean,
+    val unlockedNewCat: Boolean
 )
 
 /**
@@ -36,4 +42,15 @@ interface PomodoroRepository {
     suspend fun hasCompletedSessionForStartTime(mode: SessionMode, startTimeEpochMs: Long): Boolean
     suspend fun addTaskFocusedMinutes(taskId: Long, minutes: Int)
     suspend fun getCompletedFocusDates(): List<String>
+
+    suspend fun settleCompletedFocusSession(
+        record: FocusSessionRecord,
+        unlockCatId: Int?,
+        unlockedTimeEpochMs: Long,
+        coinsToCredit: Int,
+        linkedTaskId: Long?,
+        focusedMinutesToAdd: Int
+    ): CompletedFocusSettlementResult
+
+    suspend fun settleCompletedBreakSession(record: FocusSessionRecord): Boolean
 }

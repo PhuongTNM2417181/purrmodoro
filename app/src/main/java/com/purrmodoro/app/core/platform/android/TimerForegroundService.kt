@@ -18,6 +18,7 @@ import com.purrmodoro.app.PurrmodoroApp
 import com.purrmodoro.app.R
 import com.purrmodoro.app.core.platform.BackgroundTimerDriver
 import com.purrmodoro.app.core.platform.ClockProvider
+import com.purrmodoro.app.domain.common.TimerFormatter
 import com.purrmodoro.app.domain.model.SessionMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,7 @@ class TimerForegroundService : Service() {
         tickerJob?.cancel()
 
         val initialRemainingMs = (endEpochMs - clockProvider.nowEpochMs()).coerceAtLeast(0L)
-        startForegroundCompat(
+        val started = startForegroundCompat(
             buildNotification(
                 isPaused = false,
                 remainingMs = initialRemainingMs,
@@ -110,8 +111,7 @@ class TimerForegroundService : Service() {
                 taskTitle = taskTitle
             )
         )
-
-        if (initialRemainingMs == 0L) {
+        if (!started || initialRemainingMs == 0L) {
             return
         }
 
@@ -155,13 +155,19 @@ class TimerForegroundService : Service() {
         stopSelf()
     }
 
-    private fun startForegroundCompat(notification: Notification) {
+    private fun startForegroundCompat(notification: Notification): Boolean {
         val foregroundServiceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundServiceType)
+        return try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, foregroundServiceType)
+            true
+        } catch (_: IllegalStateException) {
+            stopSelf()
+            false
+        }
     }
 
     private fun buildNotification(
@@ -231,10 +237,7 @@ class TimerForegroundService : Service() {
         private const val TICK_INTERVAL_MS = 1_000L
 
         internal fun formatCountdown(remainingMs: Long): String {
-            val totalSeconds = (remainingMs / 1_000L).coerceAtLeast(0L)
-            val minutes = totalSeconds / 60L
-            val seconds = totalSeconds % 60L
-            return "${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+            return TimerFormatter.formatMillis(remainingMs)
         }
     }
 }
@@ -253,7 +256,7 @@ class AndroidBackgroundTimerDriver(context: Context) : BackgroundTimerDriver {
             putExtra(TimerForegroundService.EXTRA_SESSION_MODE, sessionMode)
             putExtra(TimerForegroundService.EXTRA_TASK_TITLE, taskTitle)
         }
-        ContextCompat.startForegroundService(appContext, intent)
+        startForegroundServiceSafely(intent)
     }
 
     override fun pause(remainingMs: Long, sessionMode: String, taskTitle: String?) {
@@ -263,7 +266,7 @@ class AndroidBackgroundTimerDriver(context: Context) : BackgroundTimerDriver {
             putExtra(TimerForegroundService.EXTRA_SESSION_MODE, sessionMode)
             putExtra(TimerForegroundService.EXTRA_TASK_TITLE, taskTitle)
         }
-        ContextCompat.startForegroundService(appContext, intent)
+        startForegroundServiceSafely(intent)
     }
 
     override fun resume(endEpochMs: Long, sessionMode: String, taskTitle: String?) {
@@ -273,10 +276,18 @@ class AndroidBackgroundTimerDriver(context: Context) : BackgroundTimerDriver {
             putExtra(TimerForegroundService.EXTRA_SESSION_MODE, sessionMode)
             putExtra(TimerForegroundService.EXTRA_TASK_TITLE, taskTitle)
         }
-        ContextCompat.startForegroundService(appContext, intent)
+        startForegroundServiceSafely(intent)
     }
 
     override fun stop() {
         appContext.stopService(Intent(appContext, TimerForegroundService::class.java))
+    }
+
+    private fun startForegroundServiceSafely(intent: Intent) {
+        try {
+            ContextCompat.startForegroundService(appContext, intent)
+        } catch (_: IllegalStateException) {
+            // Android 12+ may throw ForegroundServiceStartNotAllowedException when triggered from background.
+        }
     }
 }

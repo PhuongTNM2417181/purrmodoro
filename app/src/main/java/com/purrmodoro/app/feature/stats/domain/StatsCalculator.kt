@@ -1,6 +1,7 @@
 package com.purrmodoro.app.feature.stats.domain
 
 import com.purrmodoro.app.core.platform.ClockProvider
+import com.purrmodoro.app.domain.common.StreakCalculator
 import com.purrmodoro.app.domain.model.FocusSessionRecord
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
@@ -18,12 +19,17 @@ import kotlinx.datetime.toLocalDateTime
  */
 class StatsCalculator(
     private val clockProvider: ClockProvider,
-    private val timeZone: TimeZone = TimeZone.currentSystemDefault()
+    private val timeZoneProvider: () -> TimeZone = { TimeZone.currentSystemDefault() }
 ) {
+
+    constructor(
+        clockProvider: ClockProvider,
+        timeZone: TimeZone
+    ) : this(clockProvider = clockProvider, timeZoneProvider = { timeZone })
 
     fun todayLocalDate(): LocalDate {
         return Instant.fromEpochMilliseconds(clockProvider.nowEpochMs())
-            .toLocalDateTime(timeZone)
+            .toLocalDateTime(timeZoneProvider())
             .date
     }
 
@@ -37,24 +43,17 @@ class StatsCalculator(
         sessions: List<FocusSessionRecord>,
         today: LocalDate = todayLocalDate()
     ): Int {
-        val completedDates = filterEligible(sessions)
-            .mapNotNull { parseIsoDate(it.localDate) }
-            .filter { it <= today }
-            .toSet()
+        return calculateStreakForEligible(filterEligible(sessions), today)
+    }
 
-        val yesterday = today.minus(1, DateTimeUnit.DAY)
-        var cursor = when {
-            today in completedDates -> today
-            yesterday in completedDates -> yesterday
-            else -> return 0
-        }
-
-        var streak = 0
-        while (cursor in completedDates) {
-            streak += 1
-            cursor = cursor.minus(1, DateTimeUnit.DAY)
-        }
-        return streak
+    private fun calculateStreakForEligible(
+        eligibleSessions: List<FocusSessionRecord>,
+        today: LocalDate
+    ): Int {
+        return StreakCalculator.calculateLocalDateStreak(
+            completedDates = eligibleSessions.map { it.localDate },
+            todayIsoDate = today.toString()
+        )
     }
 
     /** All-time KPI summary (Streak, Total Focus minutes, Completed count). */
@@ -64,7 +63,7 @@ class StatsCalculator(
     ): StatsSummary {
         val eligible = filterEligible(sessions)
         return StatsSummary(
-            streakDays = calculateStreak(eligible, today),
+            streakDays = calculateStreakForEligible(eligible, today),
             totalFocusMinutes = eligible.sumOf { it.actualDurationSec.coerceAtLeast(0) / 60 },
             completedSessionsCount = eligible.size
         )
@@ -145,6 +144,7 @@ class StatsCalculator(
                 val taskTitle = session.taskId
                     ?.let { taskTitles[it] }
                     ?.takeIf { it.isNotBlank() }
+                    ?: session.taskTitleSnapshot?.takeIf { it.isNotBlank() }
                     ?: FREE_FOCUS_LABEL
                 RecentSessionItem(
                     sessionId = session.sessionId,
@@ -173,7 +173,7 @@ class StatsCalculator(
 
     private fun formatTimestamp(startTimeEpochMs: Long, today: LocalDate): String {
         val localDateTime = Instant.fromEpochMilliseconds(startTimeEpochMs)
-            .toLocalDateTime(timeZone)
+            .toLocalDateTime(timeZoneProvider())
         val hh = localDateTime.hour.toString().padStart(2, '0')
         val mm = localDateTime.minute.toString().padStart(2, '0')
         val yesterday = today.minus(1, DateTimeUnit.DAY)

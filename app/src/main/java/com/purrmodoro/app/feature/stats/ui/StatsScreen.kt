@@ -106,7 +106,7 @@ fun StatsScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 KpiStatCard(
                     label = "STREAK",
@@ -249,7 +249,7 @@ private fun KpiStatCard(
 
     PurrCard(
         emphasized = true,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
         ledgeHeight = 2.dp,
         modifier = modifier
     ) {
@@ -265,7 +265,7 @@ private fun KpiStatCard(
             text = value,
             style = typography.titleCard,
             color = colors.textPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
         Spacer(modifier = Modifier.height(2.dp))
@@ -273,7 +273,7 @@ private fun KpiStatCard(
             text = subtitle,
             style = typography.bodySmall,
             color = colors.textSecondary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

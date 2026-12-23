@@ -1,5 +1,6 @@
 package com.purrmodoro.app.feature.tasks.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -56,12 +57,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.purrmodoro.app.core.navigation.ActiveTimerBannerState
 import com.purrmodoro.app.core.theme.PurrmodoroTheme
 import com.purrmodoro.app.core.ui.TagColorUtils
+import com.purrmodoro.app.core.ui.components.CatSprite
 import com.purrmodoro.app.core.ui.components.CoinBadge
 import com.purrmodoro.app.core.ui.components.FreeFocusTimerBanner
 import com.purrmodoro.app.core.ui.components.PurrButton
 import com.purrmodoro.app.core.ui.components.PurrButtonVariant
 import com.purrmodoro.app.core.ui.components.PurrSegmentedTabs
 import com.purrmodoro.app.core.ui.components.retroLedgeSurface
+import com.purrmodoro.app.domain.model.CatCatalog
+import com.purrmodoro.app.domain.model.CatPose
 import com.purrmodoro.app.domain.model.EconomyConfig
 import com.purrmodoro.app.domain.model.Tag
 import com.purrmodoro.app.domain.model.TaskBonusIneligibilityReason
@@ -101,8 +105,9 @@ fun TasksScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var showBonusInfoDialog by remember { mutableStateOf(false) }
 
-    // Active-screen 30s clock ticker for live OVERDUE & midnight rollover (zero work off-screen)
+    // Active-screen immediate + 30s clock ticker for live OVERDUE & midnight rollover (zero work off-screen)
     LaunchedEffect(Unit) {
+        onEvent(TasksUiEvent.RefreshClock)
         while (true) {
             delay(30_000L)
             onEvent(TasksUiEvent.RefreshClock)
@@ -124,6 +129,10 @@ fun TasksScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    BackHandler(enabled = uiState.isSelectionMode) {
+        onEvent(TasksUiEvent.ClearTaskSelection)
+    }
+
     LaunchedEffect(uiState.snackbarMessage) {
         val message = uiState.snackbarMessage ?: return@LaunchedEffect
         val (text, actionLabel) = when (message) {
@@ -135,16 +144,32 @@ fun TasksScreen(
                 "Finish or cancel your active Focus session first." to "OPEN FOCUS"
             TasksSnackbarMessage.AnotherTimerRunning ->
                 "A Focus session is already running." to "OPEN FOCUS"
+            is TasksSnackbarMessage.BatchTagUpdated -> {
+                val noun = if (message.count == 1) "task" else "tasks"
+                val dest = message.tagName?.let { "\"$it\"" } ?: "No Tag"
+                "Updated ${message.count} $noun to $dest." to null
+            }
+            is TasksSnackbarMessage.BatchDeleted -> {
+                val noun = if (message.deletedCount == 1) "task" else "tasks"
+                if (message.skippedActive) {
+                    "Deleted ${message.deletedCount} $noun. Skipped 1 active Focus task." to "OPEN FOCUS"
+                } else {
+                    "Deleted ${message.deletedCount} $noun." to null
+                }
+            }
         }
-        val result = snackbarHostState.showSnackbar(
-            message = text,
-            actionLabel = actionLabel,
-            duration = SnackbarDuration.Short
-        )
-        if (result == SnackbarResult.ActionPerformed && actionLabel != null) {
-            onOpenActiveFocus()
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = text,
+                actionLabel = actionLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed && actionLabel != null) {
+                onOpenActiveFocus()
+            }
+        } finally {
+            onEvent(TasksUiEvent.DismissSnackbar)
         }
-        onEvent(TasksUiEvent.DismissSnackbar)
     }
 
     Box(
@@ -157,35 +182,47 @@ fun TasksScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Compact seamless Top Bar (~52dp, no horizontal divider) with integrated Bonus chip + CoinBadge
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = spacing.lg, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "TASKS",
-                    style = typography.headlineScreen,
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            // Compact seamless Top Bar (switches to SelectionActionBar during multi-select)
+            if (uiState.isSelectionMode) {
+                SelectionActionBar(
+                    selectedCount = uiState.selectedTaskIds.size,
+                    allVisibleSelected = uiState.tasks.isNotEmpty() &&
+                        uiState.selectedTaskIds.size == uiState.tasks.size,
+                    onClear = { onEvent(TasksUiEvent.ClearTaskSelection) },
+                    onToggleSelectAll = { onEvent(TasksUiEvent.SelectAllVisibleTasks) },
+                    onBatchTag = { onEvent(TasksUiEvent.OpenBatchTagDialog) },
+                    onBatchDelete = { onEvent(TasksUiEvent.RequestBatchDelete) }
                 )
-
+            } else {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.lg, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DailyBonusHeaderChip(
-                        claimedCount = uiState.dailyBonusCount,
-                        dailyCap = uiState.dailyBonusCap,
-                        onClick = { showBonusInfoDialog = true }
+                    Text(
+                        text = "TASKS",
+                        style = typography.headlineScreen,
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    CoinBadge(
-                        balance = coinBalance,
-                        onClick = onCoinClick
-                    )
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DailyBonusHeaderChip(
+                            claimedCount = uiState.dailyBonusCount,
+                            dailyCap = uiState.dailyBonusCap,
+                            onClick = { showBonusInfoDialog = true }
+                        )
+                        CoinBadge(
+                            balance = coinBalance,
+                            onClick = onCoinClick
+                        )
+                    }
                 }
             }
 
@@ -249,6 +286,9 @@ fun TasksScreen(
                                 onEvent(TasksUiEvent.SelectStatusFilter(TaskFilter.ALL))
                                 onEvent(TasksUiEvent.SelectTagFilter(null))
                             },
+                            onAddTask = {
+                                onEvent(TasksUiEvent.OpenCreateTaskModal)
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 48.dp, bottom = 24.dp)
@@ -273,7 +313,15 @@ fun TasksScreen(
                             onFocus = {
                                 onEvent(TasksUiEvent.RequestFocusTask(cardModel.task.taskId))
                             },
-                            onOpenActiveFocus = onOpenActiveFocus
+                            onOpenActiveFocus = onOpenActiveFocus,
+                            isSelectionMode = uiState.isSelectionMode,
+                            isSelected = cardModel.task.taskId in uiState.selectedTaskIds,
+                            onLongPress = {
+                                onEvent(TasksUiEvent.ToggleTaskSelection(cardModel.task.taskId))
+                            },
+                            onToggleSelection = {
+                                onEvent(TasksUiEvent.ToggleTaskSelection(cardModel.task.taskId))
+                            }
                         )
                     }
                 }
@@ -281,12 +329,14 @@ fun TasksScreen(
         }
 
         // Bottom-center "+" FAB — completely clear of right-aligned FOCUS column
-        TasksNewTaskFab(
-            onClick = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp)
-        )
+        if (!uiState.isSelectionMode) {
+            TasksNewTaskFab(
+                onClick = { onEvent(TasksUiEvent.OpenCreateTaskModal) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp)
+            )
+        }
 
         SnackbarHost(
             hostState = snackbarHostState,
@@ -317,15 +367,20 @@ fun TasksScreen(
                     modifier = Modifier.weight(1f)
                 )
                 snackbarData.visuals.actionLabel?.let { label ->
-                    Text(
-                        text = label,
-                        style = typography.labelBadge,
-                        color = colors.primary,
+                    Box(
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(PurrmodoroTheme.shapes.small)
                             .clickable(role = Role.Button) { snackbarData.performAction() }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            style = typography.labelBadge,
+                            color = colors.primary
+                        )
+                    }
                 }
             }
         }
@@ -336,6 +391,39 @@ fun TasksScreen(
             claimedCount = uiState.dailyBonusCount,
             dailyCap = uiState.dailyBonusCap,
             onDismiss = { showBonusInfoDialog = false }
+        )
+    }
+
+    if (uiState.isBatchTagDialogOpen) {
+        BatchTagPickerDialog(
+            selectedCount = uiState.selectedTaskIds.size,
+            tags = uiState.tags,
+            onSelectTag = { tagId -> onEvent(TasksUiEvent.ApplyBatchTag(tagId)) },
+            onCreateNewTag = {
+                onEvent(TasksUiEvent.DismissBatchTagDialog)
+                onEvent(TasksUiEvent.OpenCreateTagEditor)
+            },
+            onDismiss = { onEvent(TasksUiEvent.DismissBatchTagDialog) }
+        )
+    }
+
+    if (uiState.isBatchDeleteDialogOpen) {
+        val activeId = if (uiState.activeTimerLink.isTimerActive) {
+            uiState.activeTimerLink.linkedTaskId
+        } else {
+            null
+        }
+        val hasLockedActive = activeId != null && activeId in uiState.selectedTaskIds
+        val deletableCount = if (hasLockedActive) {
+            (uiState.selectedTaskIds.size - 1).coerceAtLeast(0)
+        } else {
+            uiState.selectedTaskIds.size
+        }
+        ConfirmBatchDeleteTasksDialog(
+            deletableCount = deletableCount,
+            hasLockedActiveTask = hasLockedActive,
+            onConfirm = { onEvent(TasksUiEvent.ConfirmBatchDelete) },
+            onDismiss = { onEvent(TasksUiEvent.DismissBatchDelete) }
         )
     }
 
@@ -599,7 +687,7 @@ private fun TagFilterChip(
         }
         Text(
             text = label,
-            style = PurrmodoroTheme.typography.labelBadge,
+            style = PurrmodoroTheme.typography.bodySmallBold,
             color = fgColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -663,10 +751,12 @@ private fun TasksNewTaskFab(
 private fun TasksEmptyState(
     hasAnyTasks: Boolean,
     onResetFilters: () -> Unit,
+    onAddTask: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
+    val idleSpec = CatCatalog.animationFor(catId = 1, pose = CatPose.IDLE_SIT)
 
     Box(
         modifier = modifier,
@@ -677,6 +767,14 @@ private fun TasksEmptyState(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(horizontal = 24.dp)
         ) {
+            if (!hasAnyTasks && idleSpec != null) {
+                CatSprite(
+                    spec = idleSpec,
+                    size = 72.dp,
+                    isSick = false,
+                    showSickOverlay = false
+                )
+            }
             Text(
                 text = if (hasAnyTasks) "NO MATCHING TASKS" else "YOUR TASK LIST IS CLEAR",
                 style = typography.headlineScreen,
@@ -693,16 +791,130 @@ private fun TasksEmptyState(
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center
             )
+            Spacer(modifier = Modifier.height(4.dp))
             if (hasAnyTasks) {
-                Spacer(modifier = Modifier.height(4.dp))
                 PurrButton(
                     onClick = onResetFilters,
                     variant = PurrButtonVariant.Outline
                 ) {
                     Text("RESET FILTERS")
                 }
+            } else {
+                PurrButton(
+                    onClick = onAddTask,
+                    variant = PurrButtonVariant.Primary
+                ) {
+                    Text("ADD TASK")
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SelectionActionBar(
+    selectedCount: Int,
+    allVisibleSelected: Boolean,
+    onClear: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onBatchTag: () -> Unit,
+    onBatchDelete: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val shapes = PurrmodoroTheme.shapes
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(shapes.small)
+                    .clickable(role = Role.Button, onClick = onClear),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "×",
+                    style = typography.headlineScreen,
+                    color = colors.textPrimary
+                )
+            }
+            Text(
+                text = "$selectedCount SEL",
+                style = typography.headlineScreen,
+                color = colors.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SelectionActionPill(
+                label = if (allVisibleSelected) "NONE" else "ALL",
+                containerColor = colors.surfaceSubtle,
+                contentColor = colors.textPrimary,
+                onClick = onToggleSelectAll
+            )
+            SelectionActionPill(
+                label = "TAG",
+                containerColor = colors.surface,
+                contentColor = colors.textPrimary,
+                onClick = onBatchTag
+            )
+            SelectionActionPill(
+                label = "DEL",
+                containerColor = colors.errorSick,
+                contentColor = colors.onPrimary,
+                onClick = onBatchDelete
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionActionPill(
+    label: String,
+    containerColor: androidx.compose.ui.graphics.Color,
+    contentColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val shape = PurrmodoroTheme.shapes.small
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .retroLedgeSurface(
+                shape = shape,
+                containerColor = containerColor,
+                borderColor = colors.inkBorder,
+                ledgeColor = colors.surfaceLedge,
+                borderWidth = 1.5.dp,
+                ledgeHeight = 2.dp
+            )
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = typography.labelBadge,
+            color = contentColor,
+            maxLines = 1
+        )
     }
 }
 

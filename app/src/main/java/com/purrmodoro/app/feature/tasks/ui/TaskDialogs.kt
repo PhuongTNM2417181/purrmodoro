@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,7 +44,7 @@ fun AddEditTagDialog(
     val colors = PurrmodoroTheme.colors
     val typography = PurrmodoroTheme.typography
     val previewBg = TagColorUtils.parseTagHexColor(draft.colorHex) ?: colors.surfaceSubtle
-    val previewFg = TagColorUtils.contrastingTagTextColor(previewBg)
+    val previewFg = TagColorUtils.contrastingTagTextColor(previewBg, colors.surface)
 
     AlertDialog(
         onDismissRequest = { onEvent(TasksUiEvent.DismissTagEditor) },
@@ -54,7 +57,10 @@ fun AddEditTagDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = draft.name,
                     onValueChange = { onEvent(TasksUiEvent.UpdateTagDraft(name = it)) },
@@ -163,7 +169,7 @@ fun ConfirmDeleteTaskDialog(
         },
         text = {
             Text(
-                text = "Delete \"${task.title}\"? Your past Focus sessions will stay in Free Focus history and your Fish Coins are kept.",
+                text = "Delete \"${task.title}\"? Your past Focus sessions and Fish Coins will be preserved.",
                 style = typography.bodyRegular,
                 color = colors.textSecondary
             )
@@ -209,6 +215,145 @@ fun ConfirmDeleteTagDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text("DELETE", style = typography.labelBadge, color = colors.errorSick)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CANCEL", style = typography.labelBadge, color = colors.textSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+fun BatchTagPickerDialog(
+    selectedCount: Int,
+    tags: List<Tag>,
+    onSelectTag: (Long?) -> Unit,
+    onCreateNewTag: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = "Set Tag ($selectedCount)",
+                style = typography.headlineScreen,
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BatchTagOptionRow(
+                    label = "No Tag",
+                    colorHex = null,
+                    onClick = { onSelectTag(null) }
+                )
+                tags.forEach { tag ->
+                    BatchTagOptionRow(
+                        label = tag.name,
+                        colorHex = tag.customColorHex,
+                        onClick = { onSelectTag(tag.tagId) }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onCreateNewTag) {
+                Text("NEW TAG", style = typography.labelBadge, color = colors.primary)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CANCEL", style = typography.labelBadge, color = colors.textSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun BatchTagOptionRow(
+    label: String,
+    colorHex: String?,
+    onClick: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val parsedColor = colorHex?.let { TagColorUtils.parseTagHexColor(it) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(PurrmodoroTheme.shapes.small)
+            .background(colors.surfaceSubtle)
+            .border(1.5.dp, colors.border, PurrmodoroTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (parsedColor != null) {
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(parsedColor)
+                    .border(1.dp, colors.inkBorder, CircleShape)
+            )
+        }
+        Text(
+            text = label,
+            style = typography.bodyRegular,
+            color = colors.textPrimary
+        )
+    }
+}
+
+@Composable
+fun ConfirmBatchDeleteTasksDialog(
+    deletableCount: Int,
+    hasLockedActiveTask: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = PurrmodoroTheme.colors
+    val typography = PurrmodoroTheme.typography
+    val noun = if (deletableCount == 1) "task" else "tasks"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = "Delete $deletableCount $noun?",
+                style = typography.headlineScreen,
+                color = colors.errorSick
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "This action cannot be undone. Your past Focus sessions and Fish Coins will be preserved.",
+                    style = typography.bodyRegular,
+                    color = colors.textPrimary
+                )
+                if (hasLockedActiveTask) {
+                    Text(
+                        text = "1 task currently linked to an active Focus session will be skipped.",
+                        style = typography.bodySmallBold,
+                        color = colors.errorSick
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("DELETE ($deletableCount)", style = typography.labelBadge, color = colors.errorSick)
             }
         },
         dismissButton = {

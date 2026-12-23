@@ -1,9 +1,15 @@
 package com.purrmodoro.app.feature.pomodoro.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +26,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -218,12 +230,41 @@ private fun NewCatOutcomePanel(outcome: GachaOutcome.NewCat) {
     val shapes = PurrmodoroTheme.shapes
     val animSpec = CatCatalog.animationFor(outcome.catId, CatPose.IDLE_SIT)
 
+    var revealed by remember(outcome.catId) { mutableStateOf(false) }
+    val wiggleRotation = remember(outcome.catId) { Animatable(0f) }
+    val revealScale = remember(outcome.catId) { Animatable(0.85f) }
+
+    LaunchedEffect(outcome.catId) {
+        if (!revealed) {
+            repeat(3) {
+                wiggleRotation.animateTo(8f, animationSpec = tween(120))
+                wiggleRotation.animateTo(-8f, animationSpec = tween(120))
+            }
+            wiggleRotation.animateTo(0f, animationSpec = tween(80))
+            revealed = true
+            revealScale.snapTo(0.72f)
+            revealScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+        }
+    }
+
     Surface(
         shape = shapes.medium,
         color = colors.surfaceSubtle,
         border = BorderStroke(1.5.dp, colors.secondary),
         shadowElevation = 0.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { revealed = true }
+            )
     ) {
         Column(
             modifier = Modifier
@@ -239,7 +280,7 @@ private fun NewCatOutcomePanel(outcome: GachaOutcome.NewCat) {
                 shadowElevation = 0.dp
             ) {
                 Text(
-                    text = "NEW!",
+                    text = if (revealed) "NEW!" else "???",
                     style = typography.labelBadge,
                     color = colors.onPrimary,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -247,10 +288,21 @@ private fun NewCatOutcomePanel(outcome: GachaOutcome.NewCat) {
             }
 
             if (animSpec != null) {
-                CatSprite(
-                    spec = animSpec,
-                    size = 96.dp
-                )
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        rotationZ = if (revealed) 0f else wiggleRotation.value
+                        scaleX = if (revealed) revealScale.value else 0.92f
+                        scaleY = if (revealed) revealScale.value else 0.92f
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    CatSprite(
+                        spec = animSpec,
+                        size = 96.dp,
+                        isSick = !revealed,
+                        showSickOverlay = false
+                    )
+                }
             }
 
             Row(
@@ -258,17 +310,23 @@ private fun NewCatOutcomePanel(outcome: GachaOutcome.NewCat) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = outcome.name,
+                    text = if (revealed) outcome.name else "A new cat approaches...",
                     style = typography.titleCard,
                     color = colors.textPrimary
                 )
-                RarityBadge(rarity = outcome.rarity)
+                if (revealed) {
+                    RarityBadge(rarity = outcome.rarity)
+                }
             }
 
             Text(
-                text = "A new friend joined your Catdex! Place them in your Cafe.",
+                text = if (revealed) {
+                    "A new friend joined your Catdex! Place them in your Cafe."
+                } else {
+                    "Tap to reveal!"
+                },
                 style = typography.bodyRegular,
-                color = colors.textSecondary,
+                color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
         }
@@ -281,6 +339,17 @@ private fun DuplicateCatOutcomePanel(outcome: GachaOutcome.DuplicateCat) {
     val typography = PurrmodoroTheme.typography
     val shapes = PurrmodoroTheme.shapes
     val animSpec = CatCatalog.animationFor(outcome.catId, CatPose.IDLE_SIT)
+
+    val revealScale = remember(outcome.catId) { Animatable(0.8f) }
+    LaunchedEffect(outcome.catId) {
+        revealScale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        )
+    }
 
     Surface(
         shape = shapes.medium,
@@ -297,10 +366,18 @@ private fun DuplicateCatOutcomePanel(outcome: GachaOutcome.DuplicateCat) {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (animSpec != null) {
-                CatSprite(
-                    spec = animSpec,
-                    size = 88.dp
-                )
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = revealScale.value
+                        scaleY = revealScale.value
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    CatSprite(
+                        spec = animSpec,
+                        size = 88.dp
+                    )
+                }
             }
 
             Row(
@@ -318,13 +395,13 @@ private fun DuplicateCatOutcomePanel(outcome: GachaOutcome.DuplicateCat) {
             Text(
                 text = "ALREADY IN CATDEX!",
                 style = typography.labelBadge,
-                color = colors.textSecondary
+                color = colors.textPrimary
             )
 
             Text(
                 text = "${outcome.name} visited your cafe! Spend your Fish Coins on Bait or Cat Food in the Shop for your next focus session.",
                 style = typography.bodyRegular,
-                color = colors.textSecondary,
+                color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
         }
@@ -360,7 +437,7 @@ private fun NoDropOutcomePanel() {
             Text(
                 text = "No wandering cat stopped by, but your Fish Coins are in the bank. Try Bait or build your Streak to boost drop odds!",
                 style = typography.bodyRegular,
-                color = colors.textSecondary,
+                color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
         }

@@ -18,7 +18,7 @@
 1. **Local-Date Streak Calculation (`StatsCalculator`)**: Consecutive calendar days with `>= 1` `COMPLETED` `FOCUS` session using `kotlinx-datetime` in the device's local timezone, including mid-day grace while today's session is still pending.
 2. **3 KPI Summary Cards**: `Streak` (consecutive days), `Total Focus` (all-time cumulative focused duration), and `Completed` (all-time completed focus session count).
 3. **Week (`7d`) / Month (`30d`) Aggregation & Pure Compose `Canvas` Area Line Chart**: Contiguous zero-filled daily minute buckets, clean integer Y-axis ceiling, dashed `Border` gridlines, translucent `Primary` area fill, and interactive tap/drag point tooltip.
-4. **Recent Sessions List & Day 1 Empty State**: Reverse-chronological completed `FOCUS` history (capped at the 20 most recent items) with `"Free Focus"` fallback for unlinked or deleted tasks, plus an encouraging `0m` Day 1 Empty State with a `Start Focus` CTA.
+4. **Recent Sessions List & Day 1 Empty State**: Reverse-chronological completed `FOCUS` history (capped at the 20 most recent items) displaying live `Task.title`, saved `task_title_snapshot` for deleted tasks, or `"Free Focus"` for unlinked sessions, plus an encouraging `0m` Day 1 Empty State with a `Start Focus` CTA.
 
 ---
 
@@ -93,7 +93,7 @@ Positioned above the `Week (7d)` / `Month (30d)` period switcher, representing t
 1. **Recent Sessions List**:
    - Source: Eligible (`FOCUS` + `COMPLETED`) sessions ordered newest-first (`start_time DESC`), capped at the most recent **20** items for display (KPIs and chart continue aggregating full history / selected window).
    - Each `PurrCard` row displays:
-     - Title: Linked `Task.title` (`maxLines = 1`, `TextOverflow.Ellipsis`), or `"Free Focus"` when `task_id == null` (including sessions whose task was deleted via `ON DELETE SET NULL`).
+     - Title: Linked `Task.title` (`maxLines = 1`, `TextOverflow.Ellipsis`), or the saved plain `task_title_snapshot` if the linked task was deleted (`ON DELETE SET NULL`), or `"Free Focus"` when no task was linked.
      - Timestamp caption: Relative local date + 24-hour time formatted via `kotlinx-datetime` from `start_time` (`"Today · HH:mm"`, `"Yesterday · HH:mm"`, or `"MMM d · HH:mm"`).
      - Duration badge: Formatted duration (`"25m"`, `"1h 30m"`).
      - Coin reward: `"+${fishCoinsEarned}"` styled with `AccentCoin`.
@@ -120,7 +120,7 @@ A user's completed `FOCUS` sessions are aggregated accurately into a local-date 
 2. **Given** `todayLocalDate` (`kotlinx-datetime`) has `2` completed `FOCUS` sessions (`25m` and `25m`) and each of the previous `2` consecutive days has `1` completed `FOCUS` session (`25m` each), **When** `StatsCalculator` computes KPIs, **Then** `Streak = 3`, `Total Focus = "1h 40m"` (`100m`), and `Completed = 4`.
 3. **Given** `todayLocalDate` currently has `0` completed `FOCUS` sessions, **When** `yesterday` and the day before each had `>= 1` completed `FOCUS` session, **Then** `Streak` equals `2` (mid-day grace until `23:59:59` local time); if `yesterday` also has `0` sessions, `Streak = 0`.
 4. **Given** a `Week (7d)` or `Month (30d)` range is selected, **When** `StatsCalculator` builds chart data, **Then** it emits `7` (or `30`) contiguous `DailyFocusBucket` entries ending on `todayLocalDate` with zero-filled gaps (`0m`, `0` sessions) and a clean integer `yAxisMaxMinutes` (`>= 60`).
-5. **Given** `25` completed `FOCUS` sessions exist including `1` whose linked `Task` was deleted (`task_id = NULL`), **When** `StatsCalculator` builds `Recent Sessions`, **Then** it returns the `20` newest sessions ordered by `start_time DESC`, displaying `"Free Focus"` for `task_id = NULL` while preserving all `25` sessions in KPI totals.
+5. **Given** `25` completed `FOCUS` sessions exist including `1` whose linked `Task` was deleted (`task_id = NULL`, `task_title_snapshot = "Study Kotlin"`), **When** `StatsCalculator` builds `Recent Sessions`, **Then** it returns the `20` newest sessions ordered by `start_time DESC`, displaying `"Study Kotlin"` for the deleted task and `"Free Focus"` for unlinked sessions while preserving all `25` sessions in KPI totals.
 
 ---
 
@@ -149,7 +149,7 @@ A user opens the `Stats` tab to inspect their 3 KPI cards, toggle between `Week 
 - **Multiple Sessions on Same Day**: Completing `3` `FOCUS` sessions on the same `local_date` increments `Completed` by `3`, sums their durations into that day's `DailyFocusBucket`, and counts that day as `1` day toward `Streak`.
 - **Month, Year & Leap-Year Boundaries**: Streaks spanning `Feb 28` → `Feb 29` → `Mar 1` or `Dec 31` → `Jan 1` remain unbroken via `kotlinx.datetime.LocalDate.minus(1, DateTimeUnit.DAY)`.
 - **Device Clock Rollback / Future `local_date`**: Any session whose `local_date > todayLocalDate` is ignored by `calculateStreak` and excluded from `[today - N + 1 .. today]` chart buckets so manual clock changes never produce negative streaks or out-of-range chart indices.
-- **Deleted Task Preservation**: Deleting a `Task` sets `FocusSession.task_id = NULL` (`ON DELETE SET NULL`). `StatsCalculator` retains all minutes, `Completed` count, `Streak`, and chart totals, falling back to `"Free Focus"` in `Recent Sessions`.
+- **Deleted Task Preservation**: Deleting a `Task` snapshots its latest `title` into `FocusSession.task_title_snapshot` and sets `FocusSession.task_id = NULL` (`ON DELETE SET NULL`). `StatsCalculator` retains all minutes, `Completed` count, `Streak`, and chart totals, displaying the plain `task_title_snapshot` in `Recent Sessions` (falling back to `"Free Focus"` only when no task title exists).
 - **Zero & High-Volume Focus Days**: When `maxMinutes == 0`, `yAxisMaxMinutes` stays `60` so division-by-zero never occurs when normalizing Canvas Y coordinates. When `maxMinutes > 120` (e.g., `250m` on a heavy study day), `yAxisMaxMinutes` scales cleanly to `300` with `150m` midpoint gridline.
 
 ---
@@ -169,8 +169,8 @@ A user opens the `Stats` tab to inspect their 3 KPI cards, toggle between `Week 
 ### 4.2 Key Entities (Read-Only from `PurrmodoroDatabase`)
 
 `005-statistics` introduces **zero Room schema changes** and reads from two existing entities defined in [`specs/001-core-architecture/spec.md`](../001-core-architecture/spec.md):
-- **`FocusSession`** (`FocusSessionEntity`): Source for `session_id`, `task_id` (`Long?`), `mode` (`"FOCUS"`), `outcome_status` (`"COMPLETED"`), `actual_duration` (`Int` seconds), `start_time` (`Long` epoch ms), `end_time` (`Long` epoch ms), `local_date` (`String` `YYYY-MM-DD`), and `fish_coins_earned` (`Int`).
-- **`Task`** (`TaskEntity`): Joined in-memory by `task_id` to resolve `title` for `Recent Sessions`; missing/deleted tasks (`task_id == null` or deleted parent) resolve to `"Free Focus"`.
+- **`FocusSession`** (`FocusSessionEntity`): Source for `session_id`, `task_id` (`Long?`), `task_title_snapshot` (`String?`), `mode` (`"FOCUS"`), `outcome_status` (`"COMPLETED"`), `actual_duration` (`Int` seconds), `start_time` (`Long` epoch ms), `end_time` (`Long` epoch ms), `local_date` (`String` `YYYY-MM-DD`), and `fish_coins_earned` (`Int`).
+- **`Task`** (`TaskEntity`): Joined in-memory by `task_id` to resolve the latest `title` for `Recent Sessions`; if deleted (`task_id == null`), falls back to `task_title_snapshot`, and finally `"Free Focus"` when unlinked.
 
 ### 4.3 Success Criteria *(mandatory)*
 

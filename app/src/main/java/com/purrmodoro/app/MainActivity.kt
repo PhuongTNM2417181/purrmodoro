@@ -1,15 +1,23 @@
 package com.purrmodoro.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,9 +49,6 @@ import com.purrmodoro.app.feature.tasks.viewmodel.TasksUiEffect
 import com.purrmodoro.app.feature.tasks.viewmodel.TasksViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
 
@@ -59,6 +64,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             PurrmodoroTheme {
                 val navController = rememberNavController()
+                var hasRequestedNotificationPermission by remember { mutableStateOf(false) }
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission()
+                ) {}
+                val requestNotificationPermissionIfNeeded: () -> Unit = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !hasRequestedNotificationPermission &&
+                        ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        hasRequestedNotificationPermission = true
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
                 val walletBalance by appContainer.economyRepository
                     .observeWalletBalance()
                     .collectAsStateWithLifecycle(initialValue = EconomyConfig.STARTER_FISH_COINS)
@@ -75,17 +96,22 @@ class MainActivity : ComponentActivity() {
                                         .observeCompletedFocusSessions()
                                         .map { sessions -> sessions.map { it.localDate } },
                                     clockProvider = appContainer.clockProvider,
-                                    todayLocalDateProvider = { LocalDate.now().toString() },
-                                    timerSnapshotFlow = appContainer.userPrefsDataStore
-                                        .timerState
-                                        .map { state ->
+                                    todayLocalDateProvider = {
+                                        appContainer.localDateResolver.toLocalDateString(
+                                            appContainer.clockProvider.nowEpochMs()
+                                        )
+                                    },
+                                    timerSnapshotFlow = appContainer.timerSessionManager
+                                        .snapshotFlow
+                                        .map { snapshot ->
                                             CafeTimerSnapshot(
-                                                timerStatus = state.timerStatus,
-                                                sessionMode = state.sessionMode,
-                                                endEpochMs = state.endEpochMs,
-                                                pausedRemainingMs = state.pausedRemainingMs
+                                                timerStatus = snapshot.status.name,
+                                                sessionMode = snapshot.mode.name,
+                                                endEpochMs = snapshot.endEpochMs,
+                                                pausedRemainingMs = snapshot.pausedRemainingMs
                                             )
-                                        }
+                                        },
+                                    isDebugMode = BuildConfig.DEBUG
                                 ) as T
                             }
                             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
@@ -122,15 +148,18 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(tasksViewModel, navController) {
                     tasksViewModel.effects.collect { effect ->
-                        when (effect) {
-                            is TasksUiEffect.NavigateToFocusTask -> {
-                                navController.navigate(
-                                    PurrmodoroRoute.FocusSession.createRoute(effect.taskId)
-                                )
+                        val isAlreadyOnFocus = navController.currentDestination?.route == PurrmodoroRoute.FocusSession.route
+                        val targetRoute = when (effect) {
+                            is TasksUiEffect.NavigateToFocusTask ->
+                                PurrmodoroRoute.FocusSession.createRoute(effect.taskId)
+                            TasksUiEffect.NavigateToActiveFocus ->
+                                PurrmodoroRoute.FocusSession.createRoute()
+                        }
+                        navController.navigate(targetRoute) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = !isAlreadyOnFocus
                             }
-                            TasksUiEffect.NavigateToActiveFocus -> {
-                                navController.navigate(PurrmodoroRoute.FocusSession.createRoute())
-                            }
+                            launchSingleTop = true
                         }
                     }
                 }
@@ -155,12 +184,7 @@ class MainActivity : ComponentActivity() {
                                     gachaEngine = appContainer.gachaEngine,
                                     debugGachaOverrideHolder = appContainer.debugGachaOverrideHolder,
                                     clockProvider = appContainer.clockProvider,
-                                    localDateProvider = { epochMs ->
-                                        Instant.ofEpochMilli(epochMs)
-                                            .atZone(ZoneId.systemDefault())
-                                            .toLocalDate()
-                                            .toString()
-                                    },
+                                    localDateProvider = appContainer.localDateResolver::toLocalDateString,
                                     isDebugMode = BuildConfig.DEBUG
                                 ) as T
                             }
@@ -259,7 +283,8 @@ class MainActivity : ComponentActivity() {
                                     cafeViewModel.onEvent(CafeUiEvent.OnOpenShopDrawer)
                                 }
                             },
-                            onBackToCafe = onBackToCafe
+                            onBackToCafe = onBackToCafe,
+                            onBeforeStartTimer = requestNotificationPermissionIfNeeded
                         )
                     }
                 )

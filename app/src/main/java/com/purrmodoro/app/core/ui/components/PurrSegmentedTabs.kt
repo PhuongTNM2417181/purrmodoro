@@ -113,7 +113,7 @@ fun PurrSegmentedTabs(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .semantics { selected = isSelected }
                     .clickable(role = Role.Tab) { onSelect(index) }
                     .padding(horizontal = 8.dp, vertical = 10.dp),

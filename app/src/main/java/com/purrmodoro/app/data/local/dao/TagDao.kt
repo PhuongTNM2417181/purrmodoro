@@ -14,6 +14,9 @@ interface TagDao {
     @Query("SELECT * FROM Tag ORDER BY tag_name ASC")
     fun observeAll(): Flow<List<TagEntity>>
 
+    @Query("SELECT * FROM Tag ORDER BY tag_name ASC")
+    suspend fun getAll(): List<TagEntity>
+
     @Query("SELECT * FROM Tag WHERE tag_id = :tagId")
     suspend fun getById(tagId: Long): TagEntity?
 
