@@ -67,13 +67,13 @@ class RoomDebugDemoSeeder(
             val createdThreeDaysAgo = epochAt(today.minus(3, DateTimeUnit.DAY), 10, 0)
             val createdYesterday = epochAt(today.minus(1, DateTimeUnit.DAY), 8, 30)
             val yesterdayIso = today.minus(1, DateTimeUnit.DAY).toString()
-            val todayIso = today.toString()
 
             val tomorrowEndMs = endOfDay(today.plus(1, DateTimeUnit.DAY))
             val yesterdayEndMs = endOfDay(today.minus(1, DateTimeUnit.DAY))
             val inTwoDaysEndMs = endOfDay(today.plus(2, DateTimeUnit.DAY))
-            val completedTodayMs = epochAt(today, 9, 30)
+            val completedTwoDaysAgoMs = epochAt(today.minus(2, DateTimeUnit.DAY), 11, 30)
             val completedYesterdayMs = epochAt(today.minus(1, DateTimeUnit.DAY), 16, 15)
+            val twoDaysAgoIso = today.minus(2, DateTimeUnit.DAY).toString()
 
             // Task 1: ACTIVE + 50m focused -> tick Done during demo to claim +20 Fish Coins!
             db.execSQL(
@@ -99,11 +99,11 @@ class RoomDebugDemoSeeder(
                     "completion_bonus_claimed_status, bonus_claimed_date, created_time, completed_time) " +
                     "VALUES (4, 4, 'Organize itch.io asset credits', 'LOW', NULL, 'ACTIVE', 0, 0, NULL, $createdYesterday, NULL)"
             )
-            // Task 5: COMPLETED today with bonus claimed (1/3 daily cap used)
+            // Task 5: COMPLETED 2 days ago with bonus claimed
             db.execSQL(
                 "INSERT INTO Task (task_id, tag_id, title, priority, deadline, status, total_focused_minutes, " +
                     "completion_bonus_claimed_status, bonus_claimed_date, created_time, completed_time) " +
-                    "VALUES (5, 3, 'Verify Room SQLite triggers', 'HIGH', NULL, 'COMPLETED', 50, 1, '$todayIso', $createdThreeDaysAgo, $completedTodayMs)"
+                    "VALUES (5, 3, 'Verify Room SQLite triggers', 'HIGH', NULL, 'COMPLETED', 50, 1, '$twoDaysAgoIso', $createdThreeDaysAgo, $completedTwoDaysAgoMs)"
             )
             // Task 6: COMPLETED yesterday with bonus claimed
             db.execSQL(
@@ -112,14 +112,13 @@ class RoomDebugDemoSeeder(
                     "VALUES (6, 2, 'Audit KMP domain boundaries', 'MEDIUM', NULL, 'COMPLETED', 25, 1, '$yesterdayIso', $createdThreeDaysAgo, $completedYesterdayMs)"
             )
 
-            // 5. FocusSessions across 21 days (4-day streak ending today + 7d & 30d chart depth)
-            // Mix of Task Focus, Free Focus, deleted-task snapshot, and 1 GAVE_UP session.
-            insertSession(db, today, 0, 8, 30, 50, taskId = 5, itemId = 2, catId = 1, snapshot = "Verify Room SQLite triggers")
-            insertSession(db, today, 0, 10, 45, 25, taskId = null, itemId = null, catId = 1, snapshot = null) // Free Focus
-
+            // 5. FocusSessions across past 21 days (NO sessions on today / daysAgo = 0 so live demo
+            // sessions always appear first in Recent Sessions and grow today's bar from 0m).
+            // Consecutive daysAgo = 1..4 keeps a 4-day streak via mid-day grace.
             insertSession(db, today, 1, 9, 15, 50, taskId = 1, itemId = 3, catId = 2, snapshot = "Prepare capstone defense slides")
             insertSession(db, today, 1, 15, 30, 25, taskId = 6, itemId = null, catId = 1, snapshot = "Audit KMP domain boundaries")
 
+            insertSession(db, today, 2, 10, 30, 50, taskId = 5, itemId = 2, catId = 1, snapshot = "Verify Room SQLite triggers")
             insertSession(db, today, 2, 14, 0, 45, taskId = null, itemId = 2, catId = 1, snapshot = "Sprint 3 UI Polish") // Deleted task snapshot
             insertSession(db, today, 2, 19, 20, 30, taskId = null, itemId = null, catId = 1, snapshot = null) // Free Focus
 
@@ -140,9 +139,10 @@ class RoomDebugDemoSeeder(
                 coinsOverride = 0
             )
 
-            // daysAgo = 4 intentionally empty to create a natural valley in the 7d chart (streak = 4 days)
-            insertSession(db, today, 5, 10, 0, 60, taskId = null, itemId = 3, catId = 1, snapshot = null) // Free Focus
-            insertSession(db, today, 5, 14, 40, 25, taskId = 1, itemId = null, catId = 1, snapshot = "Prepare capstone defense slides")
+            insertSession(db, today, 4, 10, 0, 60, taskId = null, itemId = 3, catId = 1, snapshot = null) // Free Focus
+            insertSession(db, today, 4, 14, 40, 25, taskId = 1, itemId = null, catId = 1, snapshot = "Prepare capstone defense slides")
+
+            // daysAgo = 5 intentionally empty to create a natural valley in the 7d chart
             insertSession(db, today, 6, 16, 0, 35, taskId = 5, itemId = 2, catId = 1, snapshot = "Verify Room SQLite triggers")
 
             // Earlier sessions for 30d Month chart richness
